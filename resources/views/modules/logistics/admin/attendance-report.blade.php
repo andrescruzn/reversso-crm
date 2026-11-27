@@ -113,6 +113,10 @@
                                 @else
                                     <span class="text-xs text-gray-600 font-bold italic">{{ $item->date->format('d/m/Y') }}</span>
                                     <span class="block text-[10px] text-gray-400 font-black tracking-tighter uppercase mt-1">{{ $item->check_in }} - {{ $item->check_out }}</span>
+                                    <a href="{{ route('attendance.admin.edit', $item->id) }}"
+                                       class="inline-block mt-2 text-[10px] font-black text-gray-900 border-b-2 border-reversso uppercase italic">
+                                        {{ $item->check_out === 'PTE' ? 'Cerrar' : 'Corregir' }}
+                                    </a>
                                 @endif
                             </td>
 
@@ -163,6 +167,12 @@
                         <div class="text-right">
                             <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Periodo</p>
                             <p class="text-xs font-bold text-gray-600 italic">{{ $item->date ? $item->date->format('d/m/Y') : 'Consolidado' }}</p>
+                            @if(!$item->is_summary)
+                                <a href="{{ route('attendance.admin.edit', $item->id) }}"
+                                   class="inline-flex items-center min-h-[44px] text-[11px] font-black text-gray-900 border-b-2 border-reversso uppercase italic">
+                                    {{ $item->check_out === 'PTE' ? 'Cerrar' : 'Corregir' }}
+                                </a>
+                            @endif
                         </div>
                     </div>
 

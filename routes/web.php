@@ -7,6 +7,7 @@ use App\Modules\Logistics\Presentation\Http\Controllers\{
     DashboardController,
     TimeTrackingController,
     AttendanceController,
+    AdminAttendanceController,
     LogisticsAdminController
 };
 
@@ -79,6 +80,11 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/report', [AttendanceController::class, 'index'])->name('report');
             Route::get('/export', [AttendanceController::class, 'export'])->name('export');
             Route::get('/refresh-cache/{userId}', [AttendanceController::class, 'refreshCache'])->name('refresh-cache');
+
+            // Corrección de jornadas por el admin (con motivo + historial)
+            Route::get('/admin/{id}/edit', [AdminAttendanceController::class, 'edit'])->whereNumber('id')->name('admin.edit');
+            Route::put('/admin/{id}', [AdminAttendanceController::class, 'update'])->whereNumber('id')->name('admin.update');
+            Route::delete('/admin/{id}', [AdminAttendanceController::class, 'destroy'])->whereNumber('id')->name('admin.destroy');
         });
     });
 
@@ -114,6 +120,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::middleware(['role:Administrador'])->group(function () {
             Route::get('/export/tracking', [LogisticsAdminController::class, 'exportTracking'])->name('export.tracking');
             Route::post('/approve/{id}', [LogisticsAdminController::class, 'approve'])->name('approve');
+            Route::post('/approve-bulk', [LogisticsAdminController::class, 'approveBulk'])->name('approve-bulk');
             Route::post('/disapprove/{id}', [LogisticsAdminController::class, 'disapprove'])->name('disapprove');
             Route::get('/trip/{id}', [LogisticsAdminController::class, 'showTrip'])->name('trip.show');
         });

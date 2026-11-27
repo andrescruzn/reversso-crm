@@ -49,6 +49,25 @@ class UserAttendance extends Model
         return now()->subDays(self::EDIT_WINDOW_DAYS)->startOfDay();
     }
 
+    public function user(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\App\Modules\Users\Infrastructure\Models\User::class, 'user_id');
+    }
+
+    /**
+     * ¿El rango [in, out) se cruza con otra jornada del usuario?
+     * - Una jornada abierta (sin salida) cuenta como abierta hasta "ahora".
+     * - Turnos seguidos (uno termina 12:00, otro empieza 12:00) NO se cruzan.
+     */
+    public static function overlapsFor(int $userId, \DateTimeInterface $in, \DateTimeInterface $out, ?int $exceptId = null): bool
+    {
+        return static::where('user_id', $userId)
+            ->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId))
+            ->where('check_in', '<', $out)
+            ->where(fn ($q) => $q->whereNull('check_out')->orWhere('check_out', '>', $in))
+            ->exists();
+    }
+
     /**
      * ¿El conductor todavía puede editar esta jornada?
      */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Logistics\Presentation\Http\Controllers;
 
+use App\Common\Audit\Audit;
 use App\Http\Controllers\Controller;
 use App\Modules\Logistics\TimeTracking\Application\Actions\StartTrackingAction;
 use App\Modules\Logistics\TimeTracking\Application\Actions\EndTrackingAction;
@@ -193,7 +194,7 @@ class TimeTrackingController extends Controller
 
         $data = $validator->validated();
 
-        TimeTracking::create([
+        $created = TimeTracking::create([
             'user_id'        => (int) Auth::id(),
             'vehicle_plate'  => strtoupper(trim((string) $data['vehicle_plate'])),
             'origin'         => trim((string) $data['origin']),
@@ -207,6 +208,8 @@ class TimeTrackingController extends Controller
             'approved_by'    => null,
             'approved_at'    => null,
         ]);
+
+        Audit::record($created, 'created', null, Audit::snapshot($created));
 
         return redirect()->back()->with('success', 'Viaje registrado. Quedará pendiente de aprobación del administrador.');
     }
@@ -271,6 +274,8 @@ class TimeTrackingController extends Controller
 
         $data = $validator->validated();
 
+        $before = Audit::snapshot($trip);
+
         $trip->update([
             'vehicle_plate'  => strtoupper(trim((string) $data['vehicle_plate'])),
             'origin'         => trim((string) $data['origin']),
@@ -286,6 +291,8 @@ class TimeTrackingController extends Controller
             'approved_at'    => null,
             'edited_at'      => now(),
         ]);
+
+        Audit::record($trip, 'updated', $before, Audit::snapshot($trip->fresh()));
 
         return redirect()->back()->with('success', 'Viaje actualizado. Quedó pendiente de aprobación otra vez.');
     }
@@ -314,6 +321,7 @@ class TimeTrackingController extends Controller
             return redirect()->back()->with('error', 'Este viaje ya fue aprobado y no se puede eliminar. Si tiene un error, pídele al administrador que lo desapruebe.');
         }
 
+        Audit::record($trip, 'deleted', Audit::snapshot($trip));
         $trip->delete();
 
         return redirect()->back()->with('success', 'Viaje eliminado correctamente.');

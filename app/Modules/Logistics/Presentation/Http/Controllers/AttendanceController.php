@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Logistics\Presentation\Http\Controllers;
 
+use App\Common\Audit\Audit;
 use App\Http\Controllers\Controller;
 use App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance;
 use App\Modules\Logistics\Overtime\Application\Services\OvertimeCalculatorService;
@@ -205,6 +206,7 @@ final class AttendanceController extends Controller
                 $isHolidayEffective = (($holidayHours + $overtimeHolidayHours) > 0) || ((bool) $item->is_holiday);
 
                 return (object) [
+                    'id'            => (int) $item->id,
                     'user_id'       => (int) $item->user_id,
                     'user_name'     => (string) $item->user_name,
                     'date'          => Carbon::parse($item->check_in),
@@ -338,7 +340,7 @@ final class AttendanceController extends Controller
                 }
 
                 fputcsv($file, [
-                    $row->user_name,
+                    \App\Common\Support\Csv::safe($row->user_name),
                     $checkIn->toDateString(),
                     $checkIn->format('H:i'),
                     $checkOut ? $checkOut->format('H:i') : 'PTE',
@@ -458,7 +460,7 @@ final class AttendanceController extends Controller
                 );
         }
 
-        UserAttendance::create([
+        $created = UserAttendance::create([
             'user_id'    => $userId,
             'check_in'   => $checkIn,
             'check_out'  => $checkOut,
@@ -466,6 +468,8 @@ final class AttendanceController extends Controller
             'status'     => 'completed',
             'is_manual'  => true,
         ]);
+
+        Audit::record($created, 'created', null, Audit::snapshot($created));
 
         OvertimeCalculatorService::clearCacheForUser($userId);
 
@@ -538,12 +542,16 @@ final class AttendanceController extends Controller
                 );
         }
 
+        $before = Audit::snapshot($record);
+
         $record->update([
             'check_in'   => $checkIn,
             'check_out'  => $checkOut,
             'is_holiday' => $request->boolean('is_holiday'),
             'edited_at'  => now(),
         ]);
+
+        Audit::record($record, 'updated', $before, Audit::snapshot($record->fresh()));
 
         // ⚠️ CRÍTICO: invalidar caché SIEMPRE que se toque user_attendance
         OvertimeCalculatorService::clearCacheForUser($userId);
@@ -570,6 +578,7 @@ final class AttendanceController extends Controller
             return redirect()->back()->with('error', 'Solo puedes eliminar jornadas de los últimos ' . UserAttendance::EDIT_WINDOW_DAYS . ' días. Para algo más antiguo, habla con el administrador.');
         }
 
+        Audit::record($record, 'deleted', Audit::snapshot($record));
         $record->delete();
 
         // ⚠️ CRÍTICO: invalidar caché SIEMPRE que se toque user_attendance
@@ -658,6 +667,9 @@ final class AttendanceController extends Controller
                 'edited_at' => now(), // el admin la verá como "Editada": la hora la puso el conductor
             ]);
 
+            Audit::record($attendance, 'late_checkout', null, Audit::snapshot($attendance->fresh()),
+                'Jornada abierta más de ' . $maxHours . ' h: el conductor indicó la hora real de salida.');
+
             OvertimeCalculatorService::clearCacheForUser($userId);
 
             return redirect()->route('dashboard')->with('success', 'Jornada cerrada con la hora de salida que indicaste.');
@@ -725,17 +737,7 @@ final class AttendanceController extends Controller
      */
     private function hasOverlap(int $userId, Carbon $checkIn, Carbon $checkOut, ?int $excludeId = null): bool
     {
-        return UserAttendance::where('user_id', $userId)
-            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
-            ->where(function ($q) use ($checkIn, $checkOut) {
-                $q->whereBetween('check_in', [$checkIn, $checkOut])
-                  ->orWhereBetween('check_out', [$checkIn, $checkOut])
-                  ->orWhere(function ($q2) use ($checkIn, $checkOut) {
-                      $q2->where('check_in', '<=', $checkIn)
-                         ->where('check_out', '>=', $checkOut);
-                  });
-            })
-            ->exists();
+        return UserAttendance::overlapsFor($userId, $checkIn, $checkOut, $excludeId);
     }
 
     private function formatHoursToTime(float $hoursDecimal): string

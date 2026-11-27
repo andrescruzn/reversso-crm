@@ -47,5 +47,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useTailwind();
+
+        // Contadores de pendientes del admin (menú lateral e inicio)
+        \Illuminate\Support\Facades\View::composer(
+            ['layouts.crm', 'crm.admin_home'],
+            \App\Modules\Logistics\Presentation\Http\ViewComposers\AdminPendingComposer::class
+        );
     }
 }

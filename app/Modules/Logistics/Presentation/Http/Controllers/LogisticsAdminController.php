@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Logistics\Presentation\Http\Controllers;
 
+use App\Common\Audit\Audit;
 use App\Http\Controllers\Controller;
+use App\Modules\Logistics\TimeTracking\Application\Services\TripAlertService;
 use App\Modules\Logistics\TimeTracking\Domain\Contracts\TimeTrackingRepositoryInterface;
 use App\Modules\Logistics\TimeTracking\Infrastructure\Models\TimeTracking;
 use App\Modules\Users\Infrastructure\Models\User;
@@ -20,7 +22,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class LogisticsAdminController extends Controller
 {
     public function __construct(
-        protected readonly TimeTrackingRepositoryInterface $trackingRepository
+        protected readonly TimeTrackingRepositoryInterface $trackingRepository,
+        protected readonly TripAlertService $tripAlerts
     ) {}
 
     public function index(Request $request): View|RedirectResponse
@@ -75,6 +78,7 @@ class LogisticsAdminController extends Controller
                 ->select(
                     'users.id as user_id',
                     'users.name as user_name',
+                    'user_attendance.id as attendance_id',
                     'user_attendance.check_in as start_time'
                 )
                 ->get();
@@ -150,9 +154,13 @@ class LogisticsAdminController extends Controller
             // ================================================================
             // 9) PAGINACIÓN
             // ================================================================
-            $history = $query->orderBy('end_time', 'desc')
+            $history = $query->with('approver')
+                ->orderBy('end_time', 'desc')
                 ->paginate(10, ['*'], 'trips_page')
                 ->appends($request->all());
+
+            // Alertas para revisar antes de aprobar (solo los viajes de la página)
+            $tripAlerts = $this->tripAlerts->forMany($history->getCollection());
 
             // ================================================================
             // 10) CONTADOR "POR AUDITAR" (pendientes reales)
@@ -169,6 +177,7 @@ class LogisticsAdminController extends Controller
                 'inPlant'         => $inPlant,
                 'outOfBase'       => $outOfBase,
                 'completedToday'  => $history,
+                'tripAlerts'      => $tripAlerts,
                 'totalActive'     => $driversInRoute->count(),
                 'pendingApproval' => $pendingAuditCount,
                 'attendanceToday' => $driversInRoute->count() + $inPlant->count(),
@@ -207,10 +216,48 @@ class LogisticsAdminController extends Controller
         $trip->approved_at = now();
         $trip->approved_by = (int) Auth::id();
         $trip->save();
+        Audit::record($trip, 'approved');
 
         return redirect()->to(route('logistics.index') . '?' . http_build_query(
             $request->only(['from', 'to', 'status', 'search', 'trips_page'])
         ))->with('success', 'Trayecto aprobado.');
+    }
+
+    /**
+     * Aprobar varios viajes a la vez (solo cerrados y no aprobados).
+     */
+    public function approveBulk(Request $request): RedirectResponse
+    {
+        $ids = collect((array) $request->input('ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique();
+
+        $back = redirect()->to(route('logistics.index') . '?' . http_build_query(
+            $request->only(['from', 'to', 'status', 'search', 'trips_page'])
+        ));
+
+        if ($ids->isEmpty()) {
+            return $back->with('warning', 'No seleccionaste ningún trayecto.');
+        }
+
+        $trips = TimeTracking::whereIn('id', $ids)
+            ->whereNotNull('end_time')
+            ->where(fn ($q) => $q->whereNull('approved_by')->orWhere('approved_by', 0)->orWhereNull('approved_at'))
+            ->get();
+
+        DB::transaction(function () use ($trips) {
+            foreach ($trips as $trip) {
+                $trip->approved_at = now();
+                $trip->approved_by = (int) Auth::id();
+                $trip->save();
+                Audit::record($trip, 'approved', null, null, 'Aprobación por lote');
+            }
+        });
+
+        $skipped = $ids->count() - $trips->count();
+
+        return $back->with('success', "Trayectos aprobados: {$trips->count()}." . ($skipped ? " Omitidos (ya aprobados o en curso): {$skipped}." : ''));
     }
 
     public function disapprove(Request $request, int $id): RedirectResponse
@@ -232,6 +279,7 @@ class LogisticsAdminController extends Controller
         $trip->approved_at = null;
         $trip->approved_by = 0;
         $trip->save();
+        Audit::record($trip, 'disapproved');
 
         return redirect()->to(route('logistics.index') . '?' . http_build_query(
             $request->only(['from', 'to', 'status', 'search', 'trips_page'])
@@ -300,8 +348,8 @@ class LogisticsAdminController extends Controller
 
                 fputcsv($file, [
                     $t->id,
-                    $t->user->name ?? 'N/A',
-                    trim(($t->origin ?? '') . ' - ' . ($t->destination ?? '')),
+                    \App\Common\Support\Csv::safe($t->user->name ?? 'N/A'),
+                    \App\Common\Support\Csv::safe(trim(($t->origin ?? '') . ' - ' . ($t->destination ?? ''))),
                     $dist . ' KM',
                     $t->end_time,
                     $estadoTexto,
@@ -317,11 +365,13 @@ class LogisticsAdminController extends Controller
 
     public function showTrip(int $id): View
     {
-        $trip = TimeTracking::with('user')->findOrFail($id);
+        $trip = TimeTracking::with(['user', 'approver'])->findOrFail($id);
 
         return view('modules.logistics.admin.trip-details', [
-            'user' => Auth::user(),
-            'trip' => $trip,
+            'user'    => Auth::user(),
+            'trip'    => $trip,
+            'alerts'  => $this->tripAlerts->for($trip),
+            'history' => Audit::historyFor($trip),
         ]);
     }
 }
