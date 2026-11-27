@@ -210,9 +210,6 @@ class TimeTrackingController extends Controller
     }
 
     /**
-     * Elimina un viaje manual del conductor (solo si no está en ruta activa).
-     */
-    /**
      * El conductor corrige un viaje propio cerrado y NO aprobado.
      * Al guardar, el viaje vuelve a "Pendiente" para que el admin lo revise.
      */
@@ -291,6 +288,9 @@ class TimeTrackingController extends Controller
         return redirect()->back()->with('success', 'Viaje actualizado. Quedó pendiente de aprobación otra vez.');
     }
 
+    /**
+     * Elimina un viaje del conductor (cerrado y no aprobado).
+     */
     public function deleteManualTrip(int $id): RedirectResponse
     {
         $userId = (int) Auth::id();
@@ -335,22 +335,5 @@ class TimeTrackingController extends Controller
             'dateFilter' => $dateFilter,
             'user'       => Auth::user(),
         ]);
-    }
-
-    /**
-     * Admin approve (si lo sigues usando aquí).
-     */
-    public function approve(int $id): RedirectResponse
-    {
-        $tracking = TimeTracking::findOrFail($id);
-
-        $tracking->update([
-            'approved_at' => now(),
-            'approved_by' => Auth::id(),
-        ]);
-
-        return redirect()
-            ->route('logistics.index')
-            ->with('success', '¡Registro aprobado con éxito!');
     }
 }

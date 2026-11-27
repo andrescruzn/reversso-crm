@@ -23,7 +23,7 @@ class LogisticsAdminController extends Controller
         protected readonly TimeTrackingRepositoryInterface $trackingRepository
     ) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
         try {
             // ================================================================
@@ -179,8 +179,10 @@ class LogisticsAdminController extends Controller
                 ],
             ]);
         } catch (Exception $e) {
+            report($e);
+
             return redirect()->route('dashboard')
-                ->with('error', 'Error al cargar el dashboard: ' . $e->getMessage());
+                ->with('error', 'No se pudo cargar Logística. Intenta de nuevo.');
         }
     }
 

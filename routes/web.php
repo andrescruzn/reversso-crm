@@ -14,9 +14,10 @@ Route::get('/', fn() => redirect()->route('login'));
 
 // Autenticación
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login']);
+// Máx. 5 intentos por minuto (por IP) para frenar adivinar contraseñas
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'active'])->group(function () {
 
     /**
      * ==========================================================
@@ -46,7 +47,7 @@ Route::middleware(['auth'])->group(function () {
 
     })->name('dashboard');
 
-    Route::any('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     // ==========================================================
     // MI PERFIL (todos los usuarios autenticados)
