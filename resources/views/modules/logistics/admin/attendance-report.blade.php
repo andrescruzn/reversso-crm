@@ -94,6 +94,12 @@
                             <td class="px-8 py-5">
                                 <div class="text-sm font-black text-gray-900 uppercase tracking-tighter">{{ $item->user_name }}</div>
 
+                                @if(!$item->is_summary && !empty($item->edited_at))
+                                    <span class="inline-block mt-1 text-[8px] bg-blue-50 text-blue-600 border border-blue-100 px-2 py-0.5 rounded-full font-black uppercase tracking-tighter" title="Editada por el conductor el {{ $item->edited_at->format('d/m/Y H:i') }}">Editada</span>
+                                @endif
+                                @if(!$item->is_summary && !empty($item->is_manual))
+                                    <span class="inline-block mt-1 text-[8px] bg-gray-50 text-gray-500 border border-gray-200 px-2 py-0.5 rounded-full font-black uppercase tracking-tighter">Manual</span>
+                                @endif
                                 @if(!$item->is_summary && $isHolidayEffective)
                                     <span class="inline-block mt-1 text-[8px] bg-[#E8960C] text-white px-2 py-0.5 rounded-full font-black uppercase italic tracking-tighter">
                                         Dominical / Festivo
@@ -141,6 +147,12 @@
                             <p class="text-[9px] font-black text-gray-400 uppercase tracking-widest">Colaborador</p>
                             <h3 class="text-sm font-black text-gray-900 uppercase italic">{{ $item->user_name }}</h3>
 
+                            @if(!$item->is_summary && !empty($item->edited_at))
+                                <span class="inline-block mt-1 text-[8px] bg-blue-50 text-blue-600 border border-blue-100 px-2 py-0.5 rounded-full font-black uppercase tracking-tighter" title="Editada por el conductor el {{ $item->edited_at->format('d/m/Y H:i') }}">Editada</span>
+                            @endif
+                            @if(!$item->is_summary && !empty($item->is_manual))
+                                <span class="inline-block mt-1 text-[8px] bg-gray-50 text-gray-500 border border-gray-200 px-2 py-0.5 rounded-full font-black uppercase tracking-tighter">Manual</span>
+                            @endif
                             @if(!$item->is_summary && $isHolidayEffective)
                                 <span class="inline-block mt-2 text-[8px] bg-[#E8960C] text-white px-2 py-0.5 rounded-full font-black uppercase italic tracking-tighter">
                                     Dominical / Festivo

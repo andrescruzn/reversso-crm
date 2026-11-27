@@ -212,6 +212,85 @@ class TimeTrackingController extends Controller
     /**
      * Elimina un viaje manual del conductor (solo si no está en ruta activa).
      */
+    /**
+     * El conductor corrige un viaje propio cerrado y NO aprobado.
+     * Al guardar, el viaje vuelve a "Pendiente" para que el admin lo revise.
+     */
+    public function updateTrip(Request $request, int $id): RedirectResponse
+    {
+        $trip = TimeTracking::where('id', $id)
+            ->where('user_id', (int) Auth::id())
+            ->first();
+
+        if (!$trip) {
+            return redirect()->back()->with('error', 'Viaje no encontrado o no tienes permiso para editarlo.');
+        }
+
+        if ($trip->end_time === null) {
+            return redirect()->back()->with('error', 'No puedes editar un viaje en curso. Finalízalo primero.');
+        }
+
+        if ($trip->isApproved()) {
+            return redirect()->back()->with('error', 'Este viaje ya fue aprobado y no se puede editar. Pídele al administrador que lo desapruebe para corregirlo.');
+        }
+
+        $validator = Validator::make($request->all(), [
+            'vehicle_plate'  => ['required', 'string', 'max:10'],
+            'origin'         => ['required', 'string', 'max:255'],
+            'destination'    => ['required', 'string', 'max:255'],
+            'start_time'     => ['required', 'date', 'before_or_equal:now'],
+            'end_time'       => ['required', 'date', 'after:start_time', 'before_or_equal:now'],
+            'start_odometer' => ['required', 'numeric', 'min:0'],
+            'end_odometer'   => ['required', 'numeric', 'gte:start_odometer'],
+            'is_holiday'     => ['nullable', 'boolean'],
+            'observations'   => ['nullable', 'string', 'max:1000'],
+        ], [
+            'vehicle_plate.required'   => 'La placa del vehículo es obligatoria.',
+            'origin.required'          => 'El punto de origen es obligatorio.',
+            'destination.required'     => 'El destino es obligatorio.',
+            'start_time.required'      => 'La fecha/hora de inicio es obligatoria.',
+            'start_time.date'          => 'La fecha de inicio no es válida.',
+            'start_time.before_or_equal' => 'El inicio no puede estar en el futuro.',
+            'end_time.required'        => 'La fecha/hora de fin es obligatoria.',
+            'end_time.date'            => 'La fecha de fin no es válida.',
+            'end_time.after'           => 'La hora de fin debe ser posterior a la de inicio.',
+            'end_time.before_or_equal' => 'El fin no puede estar en el futuro.',
+            'start_odometer.required'  => 'El odómetro inicial es obligatorio.',
+            'start_odometer.numeric'   => 'El odómetro inicial debe ser un número.',
+            'end_odometer.required'    => 'El odómetro final es obligatorio.',
+            'end_odometer.numeric'     => 'El odómetro final debe ser un número.',
+            'end_odometer.gte'         => 'El odómetro final debe ser mayor o igual al inicial.',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()
+                ->back()
+                ->withInput($request->all() + ['trip_id' => $id])
+                ->with('open_modal', 'modal-edit-trip')
+                ->withErrors($validator->errors(), 'editTrip');
+        }
+
+        $data = $validator->validated();
+
+        $trip->update([
+            'vehicle_plate'  => strtoupper(trim((string) $data['vehicle_plate'])),
+            'origin'         => trim((string) $data['origin']),
+            'destination'    => trim((string) $data['destination']),
+            'start_time'     => Carbon::parse($data['start_time']),
+            'end_time'       => Carbon::parse($data['end_time']),
+            'start_odometer' => (int) $data['start_odometer'],
+            'end_odometer'   => (int) $data['end_odometer'],
+            'is_holiday'     => $request->boolean('is_holiday'),
+            'observations'   => $data['observations'] ?? null,
+            // Vuelve a revisión del admin
+            'approved_by'    => null,
+            'approved_at'    => null,
+            'edited_at'      => now(),
+        ]);
+
+        return redirect()->back()->with('success', 'Viaje actualizado. Quedó pendiente de aprobación otra vez.');
+    }
+
     public function deleteManualTrip(int $id): RedirectResponse
     {
         $userId = (int) Auth::id();
@@ -227,6 +306,10 @@ class TimeTrackingController extends Controller
 
         if ($trip->end_time === null) {
             return redirect()->back()->with('error', 'No puedes eliminar un viaje en curso. Finalízalo primero.');
+        }
+
+        if ($trip->isApproved()) {
+            return redirect()->back()->with('error', 'Este viaje ya fue aprobado y no se puede eliminar. Si tiene un error, pídele al administrador que lo desapruebe.');
         }
 
         $trip->delete();

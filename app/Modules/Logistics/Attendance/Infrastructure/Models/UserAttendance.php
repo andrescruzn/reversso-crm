@@ -20,6 +20,7 @@ class UserAttendance extends Model
         'is_holiday',
         'status',
         'is_manual',
+        'edited_at',
     ];
 
     protected $casts = [
@@ -27,5 +28,29 @@ class UserAttendance extends Model
         'check_out' => 'datetime',
         'is_holiday' => 'boolean',
         'is_manual' => 'boolean',
+        'edited_at' => 'datetime',
     ];
+
+    /**
+     * Días hacia atrás en los que el conductor puede editar/eliminar sus jornadas.
+     */
+    public const EDIT_WINDOW_DAYS = 7;
+
+    /**
+     * Fecha mínima (inicio de día) que el conductor puede tocar.
+     */
+    public static function editWindowStart(): \Illuminate\Support\Carbon
+    {
+        return now()->subDays(self::EDIT_WINDOW_DAYS)->startOfDay();
+    }
+
+    /**
+     * ¿El conductor todavía puede editar esta jornada?
+     */
+    public function isEditableByDriver(): bool
+    {
+        return $this->check_out !== null
+            && $this->check_in !== null
+            && $this->check_in->greaterThanOrEqualTo(self::editWindowStart());
+    }
 }

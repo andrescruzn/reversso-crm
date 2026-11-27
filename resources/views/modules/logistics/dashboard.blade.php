@@ -123,6 +123,17 @@
     </div>
 @endif
 
+{{-- AYUDA --}}
+<div class="mb-6 p-5 bg-orange-50 border border-orange-100 rounded-[28px] flex gap-4 items-start">
+    <div class="w-9 h-9 shrink-0 bg-white rounded-xl flex items-center justify-center text-reversso font-black">?</div>
+    <div class="text-xs text-gray-700 leading-relaxed">
+        <p class="font-black uppercase text-[10px] tracking-widest text-reversso mb-1">¿Te equivocaste en un viaje?</p>
+        <p>Usa <strong>Editar</strong> (ícono de lápiz) para corregirlo. Puedes editar o eliminar viajes mientras estén <strong>Pendientes</strong> o <strong>Desaprobados</strong>.</p>
+        <p class="mt-1">Si el viaje ya está <strong>Aprobado</strong> (con candado), pídele al administrador que lo <strong>desapruebe</strong> y luego lo corriges.</p>
+        <p class="mt-1 text-gray-500">Al editar, el viaje vuelve a quedar pendiente y el administrador lo ve marcado como <strong>"Editado"</strong>.</p>
+    </div>
+</div>
+
 {{-- 2. GRILLA --}}
 <div class="bg-white rounded-[35px] shadow-2xl border border-gray-100 overflow-hidden text-xs">
 
@@ -146,6 +157,27 @@
                         if ($trip->end_odometer !== null && $trip->start_odometer !== null) {
                             $deltaKm = max(0, (int)$trip->end_odometer - (int)$trip->start_odometer);
                         }
+                        if (!$trip->end_time) {
+                            [$stLabel, $stClass] = ['En Ruta', 'bg-blue-50 text-blue-600 border-blue-100 animate-pulse'];
+                        } elseif ($trip->isApproved()) {
+                            [$stLabel, $stClass] = ['Aprobado', 'bg-green-50 text-green-600 border-green-100'];
+                        } elseif ($trip->isDisapproved()) {
+                            [$stLabel, $stClass] = ['Desaprobado', 'bg-red-50 text-red-600 border-red-100'];
+                        } else {
+                            [$stLabel, $stClass] = ['Pendiente', 'bg-gray-50 text-gray-500 border-gray-200'];
+                        }
+                        $tripEditData = [
+                            'id'             => $trip->id,
+                            'vehicle_plate'  => $trip->vehicle_plate,
+                            'origin'         => $trip->origin,
+                            'destination'    => $trip->destination,
+                            'start_time'     => optional($trip->start_time)->format('Y-m-d\\TH:i'),
+                            'end_time'       => optional($trip->end_time)->format('Y-m-d\\TH:i'),
+                            'start_odometer' => $trip->start_odometer,
+                            'end_odometer'   => $trip->end_odometer,
+                            'is_holiday'     => (bool) $trip->is_holiday,
+                            'observations'   => $trip->observations,
+                        ];
                     @endphp
 
                     <tr class="hover:bg-gray-50/30 transition-all group">
@@ -189,9 +221,12 @@
 
                         <td class="p-6">
                             <div class="flex items-center justify-center gap-4">
-                                <span class="px-3 py-1 rounded-full font-black uppercase text-[8px] border {{ !$trip->end_time ? 'bg-blue-50 text-blue-600 border-blue-100 animate-pulse' : 'bg-gray-50 text-gray-400 border-gray-100' }}">
-                                    {{ !$trip->end_time ? 'En Ruta' : 'Cerrado' }}
+                                <span class="px-3 py-1 rounded-full font-black uppercase text-[8px] border {{ $stClass }}">
+                                    {{ $stLabel }}
                                 </span>
+                                @if($trip->edited_at)
+                                    <span class="px-2 py-1 rounded-full font-black uppercase text-[8px] border bg-blue-50 text-blue-600 border-blue-100" title="Editado el {{ $trip->edited_at->format('d M Y h:i A') }}">Editado</span>
+                                @endif
                             </div>
                         </td>
 
@@ -225,7 +260,20 @@
                                     </button>
                                 @endif
 
-                                @if($trip->end_time)
+                                @if($trip->end_time && $trip->isApproved())
+                                    <span class="inline-flex items-center justify-center w-11 h-11 rounded-2xl text-green-500" title="Aprobado: no se puede editar. Pide al administrador que lo desapruebe.">
+                                        <svg class="w-4 h-4 block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                                    </span>
+                                @endif
+
+                                @if($trip->isEditableByDriver())
+                                    <button type="button"
+                                        onclick="openEditTripModal(this)"
+                                        data-trip='@json($tripEditData)'
+                                        class="inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-gray-100 text-gray-700 hover:bg-gray-200 transition-all"
+                                        title="Editar viaje">
+                                        <svg class="w-4 h-4 block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536M9 13l6.232-6.232a2.5 2.5 0 113.536 3.536L12.536 16.536 9 17l.464-3.536z"/></svg>
+                                    </button>
                                     <form action="{{ route('logistics.manual-trip.delete', $trip->id) }}" method="POST"
                                           data-confirm="¿Eliminar este viaje? Esta acción no se puede deshacer.">
                                         @csrf
@@ -261,6 +309,27 @@
                 if ($trip->end_odometer !== null && $trip->start_odometer !== null) {
                     $deltaKm = max(0, (int)$trip->end_odometer - (int)$trip->start_odometer);
                 }
+                if (!$trip->end_time) {
+                    [$stLabel, $stClass] = ['En Ruta', 'bg-blue-50 text-blue-600 border-blue-100 animate-pulse'];
+                } elseif ($trip->isApproved()) {
+                    [$stLabel, $stClass] = ['Aprobado', 'bg-green-50 text-green-600 border-green-100'];
+                } elseif ($trip->isDisapproved()) {
+                    [$stLabel, $stClass] = ['Desaprobado', 'bg-red-50 text-red-600 border-red-100'];
+                } else {
+                    [$stLabel, $stClass] = ['Pendiente', 'bg-gray-50 text-gray-500 border-gray-200'];
+                }
+                $tripEditData = [
+                    'id'             => $trip->id,
+                    'vehicle_plate'  => $trip->vehicle_plate,
+                    'origin'         => $trip->origin,
+                    'destination'    => $trip->destination,
+                    'start_time'     => optional($trip->start_time)->format('Y-m-d\\TH:i'),
+                    'end_time'       => optional($trip->end_time)->format('Y-m-d\\TH:i'),
+                    'start_odometer' => $trip->start_odometer,
+                    'end_odometer'   => $trip->end_odometer,
+                    'is_holiday'     => (bool) $trip->is_holiday,
+                    'observations'   => $trip->observations,
+                ];
             @endphp
             <div class="p-5">
                 {{-- Header: placa + estado --}}
@@ -268,9 +337,12 @@
                     <div class="flex items-center gap-3">
                         <span class="bg-gray-900 text-white text-[9px] px-2.5 py-1 rounded-lg font-black shadow-sm">{{ $trip->vehicle_plate ?? 'S/P' }}</span>
                         <span class="text-[9px] font-bold text-gray-300 uppercase">ID: #{{ $trip->id }}</span>
+                        @if($trip->edited_at)
+                            <span class="px-2 py-0.5 rounded-full font-black uppercase text-[8px] border bg-blue-50 text-blue-600 border-blue-100">Editado</span>
+                        @endif
                     </div>
-                    <span class="px-3 py-1 rounded-full font-black uppercase text-[8px] border {{ !$trip->end_time ? 'bg-blue-50 text-blue-600 border-blue-100 animate-pulse' : 'bg-gray-50 text-gray-400 border-gray-100' }}">
-                        {{ !$trip->end_time ? 'En Ruta' : 'Cerrado' }}
+                    <span class="px-3 py-1 rounded-full font-black uppercase text-[8px] border {{ $stClass }}">
+                        {{ $stLabel }}
                     </span>
                 </div>
 
@@ -337,7 +409,20 @@
                         </button>
                     @endif
 
-                    @if($trip->end_time)
+                    @if($trip->end_time && $trip->isApproved())
+                        <span class="inline-flex items-center gap-1 text-[9px] font-black uppercase text-green-600" title="Pide al administrador que lo desapruebe para corregirlo.">
+                            <svg class="w-4 h-4 block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg> Aprobado
+                        </span>
+                    @endif
+
+                    @if($trip->isEditableByDriver())
+                        <button type="button"
+                            onclick="openEditTripModal(this)"
+                            data-trip='@json($tripEditData)'
+                            class="inline-flex items-center justify-center w-10 h-10 rounded-2xl bg-gray-100 text-gray-700 hover:bg-gray-200 transition-all"
+                            title="Editar viaje">
+                            <svg class="w-4 h-4 block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536M9 13l6.232-6.232a2.5 2.5 0 113.536 3.536L12.536 16.536 9 17l.464-3.536z"/></svg>
+                        </button>
                         <form action="{{ route('logistics.manual-trip.delete', $trip->id) }}" method="POST"
                               data-confirm="¿Eliminar este viaje? Esta acción no se puede deshacer.">
                             @csrf
@@ -657,6 +742,163 @@
     </div>
 </div>
 
+{{-- ========================================================= --}}
+{{-- MODAL EDITAR VIAJE --}}
+{{-- ========================================================= --}}
+<div id="modal-edit-trip" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="toggleGlobalModal('modal-edit-trip')"></div>
+
+    <div class="relative bg-white w-full max-w-lg rounded-[40px] p-10 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <button onclick="toggleGlobalModal('modal-edit-trip')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+        </button>
+
+        <h3 class="text-2xl font-black text-gray-900 mb-6 uppercase italic text-center tracking-tighter">Editar Viaje</h3>
+        <p class="text-xs text-gray-400 -mt-4 mb-6 text-center">Al guardar, el viaje vuelve a quedar pendiente de aprobación.</p>
+
+        @if($errors->hasBag('editTrip') && $errors->editTrip->any())
+            <div class="mb-4 p-4 bg-red-50 text-red-700 text-[10px] font-black uppercase rounded-xl">
+                @foreach($errors->editTrip->all() as $error)
+                    <p>{{ $error }}</p>
+                @endforeach
+            </div>
+        @endif
+
+        <form id="form-edit-trip" action="" method="POST" class="space-y-5" autocomplete="off">
+            @csrf
+            @method('PUT')
+
+            <div>
+                <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Vehículo (Placa)</label>
+                <div class="relative combobox-wrapper">
+                    <input
+                        type="text"
+                        name="vehicle_plate"
+                        id="et_vehicle_plate"
+                        required
+                        autocomplete="off"
+                        class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-reversso outline-none uppercase"
+                        placeholder="ABC-123"
+                    >
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Fecha y hora de inicio</label>
+                <input
+                    type="datetime-local"
+                    name="start_time"
+                    id="et_start_time"
+                    required
+                    class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-reversso outline-none"
+                >
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Fecha y hora de fin</label>
+                <input
+                    type="datetime-local"
+                    name="end_time"
+                    id="et_end_time"
+                    required
+                    class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-reversso outline-none"
+                >
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Origen</label>
+                <div class="relative combobox-wrapper">
+                    <input
+                        type="text"
+                        name="origin"
+                        id="et_origin"
+                        required
+                        autocomplete="off"
+                        class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-reversso outline-none"
+                        placeholder="¿Dónde iniciaste?"
+                    >
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Destino</label>
+                <div class="relative combobox-wrapper">
+                    <input
+                        type="text"
+                        name="destination"
+                        id="et_destination"
+                        required
+                        autocomplete="off"
+                        class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-reversso outline-none"
+                        placeholder="¿A dónde llegaste?"
+                    >
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Km Inicial</label>
+                    <input
+                        type="number"
+                        name="start_odometer"
+                    id="et_start_odometer"
+                        required
+                        min="0"
+                        class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-reversso outline-none"
+                        placeholder="00000"
+                    >
+                </div>
+                <div>
+                    <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Km Final</label>
+                    <input
+                        type="number"
+                        name="end_odometer"
+                    id="et_end_odometer"
+                        required
+                        min="0"
+                        class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-reversso outline-none"
+                        placeholder="00000"
+                    >
+                </div>
+            </div>
+
+            <div class="p-4 bg-gray-50 rounded-2xl border border-gray-100 hover:border-orange-200 transition-colors cursor-pointer group"
+                 onclick="document.getElementById('et_is_holiday').click()">
+                <div class="flex items-center justify-between">
+                    <label for="et_is_holiday" class="text-xs font-black text-gray-700 uppercase italic cursor-pointer group-hover:text-reversso transition-colors">
+                        ¿Es día Festivo?
+                    </label>
+                    <div class="relative flex items-center">
+                        <input type="checkbox" name="is_holiday" value="1" id="et_is_holiday"
+                               class="peer h-5 w-5 cursor-pointer appearance-none rounded-md border border-gray-300 transition-all checked:border-orange-500 checked:bg-orange-500">
+                        <svg class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white opacity-0 peer-checked:opacity-100 pointer-events-none"
+                             fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Observaciones</label>
+                <textarea
+                    name="observations"
+                    id="et_observations"
+                    rows="3"
+                    class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-reversso outline-none resize-none"
+                    placeholder="Opcional: novedades del viaje..."
+                ></textarea>
+            </div>
+
+            <button type="submit" class="w-full bg-gray-900 hover:bg-black text-white font-black py-5 rounded-2xl uppercase text-xs tracking-widest shadow-xl transition-all">
+                Guardar Cambios
+            </button>
+        </form>
+    </div>
+</div>
+
 {{-- MODAL VER OBSERVACIONES --}}
 <div id="modal-view-obs" class="hidden fixed inset-0 z-[110] flex items-center justify-center p-4">
     <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="closeObservationsModal()"></div>
@@ -708,7 +950,44 @@
             if (el) el.classList.remove('hidden');
             return;
         }
+
+        if (openModal === 'modal-edit-trip') {
+            fillEditTripModal({
+                id: @json(old('trip_id')),
+                vehicle_plate: @json(old('vehicle_plate')),
+                origin: @json(old('origin')),
+                destination: @json(old('destination')),
+                start_time: @json(old('start_time')),
+                end_time: @json(old('end_time')),
+                start_odometer: @json(old('start_odometer')),
+                end_odometer: @json(old('end_odometer')),
+                is_holiday: @json((bool) old('is_holiday')),
+                observations: @json(old('observations')),
+            });
+            return;
+        }
     });
+
+    const TRIP_UPDATE_URL = @json(route('logistics.my-trip.update', ['id' => '__ID__']));
+
+    function fillEditTripModal(t) {
+        document.getElementById('form-edit-trip').action = TRIP_UPDATE_URL.replace('__ID__', t.id);
+        ['vehicle_plate', 'origin', 'destination', 'start_time', 'end_time', 'start_odometer', 'end_odometer', 'observations']
+            .forEach(function (f) {
+                const el = document.getElementById('et_' + f);
+                if (el) el.value = (t[f] === null || t[f] === undefined) ? '' : t[f];
+            });
+        document.getElementById('et_is_holiday').checked = !!t.is_holiday;
+        document.getElementById('modal-edit-trip').classList.remove('hidden');
+    }
+
+    function openEditTripModal(btn) {
+        try {
+            fillEditTripModal(JSON.parse(btn.dataset.trip));
+        } catch (e) {
+            console.error('[Reversso] No se pudo abrir la edición del viaje', e);
+        }
+    }
 
     function openEndTripModal(btnOrId) {
         // Soporta botón o id
@@ -866,6 +1145,9 @@
     initCombobox('mt_vehicle_plate', @json($plates));
     initCombobox('mt_origin', @json($locations));
     initCombobox('mt_destination', @json($locations));
+    initCombobox('et_vehicle_plate', @json($plates));
+    initCombobox('et_origin', @json($locations));
+    initCombobox('et_destination', @json($locations));
 </script>
 
 @endsection
