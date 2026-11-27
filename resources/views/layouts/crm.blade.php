@@ -272,10 +272,15 @@
     <div class="relative bg-white w-full max-w-sm rounded-[32px] p-8 shadow-2xl animate-in">
 
         {{-- Icono --}}
-        <div class="w-14 h-14 bg-red-50 rounded-2xl flex items-center justify-center mx-auto mb-5">
+        <div id="confirm-icon-danger" class="w-14 h-14 bg-red-50 rounded-2xl flex items-center justify-center mx-auto mb-5">
             <svg class="w-7 h-7 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                       d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+        </div>
+        <div id="confirm-icon-success" class="hidden w-14 h-14 bg-green-50 rounded-2xl flex items-center justify-center mx-auto mb-5">
+            <svg class="w-7 h-7 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7" />
             </svg>
         </div>
 
@@ -437,8 +442,22 @@
 
         let _resolve = null;
 
-        function openConfirm(message) {
+        // Variantes: por defecto "danger" (Eliminar, rojo). Un form puede pedir
+        // data-confirm-variant="success" y data-confirm-ok="Aprobar".
+        const VARIANTS = {
+            danger:  { ok: 'Eliminar', classes: ['bg-red-600', 'hover:bg-red-700', 'shadow-red-600/20'] },
+            success: { ok: 'Confirmar', classes: ['bg-green-600', 'hover:bg-green-700', 'shadow-green-600/20'] },
+        };
+        const ALL_CLASSES = Object.values(VARIANTS).flatMap(v => v.classes);
+
+        function openConfirm(message, okLabel, variant) {
             if (!modal) return Promise.resolve(true);
+            const v = VARIANTS[variant] || VARIANTS.danger;
+            btnOk.classList.remove(...ALL_CLASSES);
+            btnOk.classList.add(...v.classes);
+            btnOk.textContent = okLabel || v.ok;
+            document.getElementById('confirm-icon-danger').classList.toggle('hidden', v !== VARIANTS.danger);
+            document.getElementById('confirm-icon-success').classList.toggle('hidden', v !== VARIANTS.success);
             msgEl.textContent = message;
             modal.classList.remove('hidden');
             btnOk.focus();
@@ -468,7 +487,8 @@
             const msg  = form.getAttribute('data-confirm');
             if (!msg) return;
             e.preventDefault();
-            openConfirm(msg).then(ok => { if (ok) { form.removeAttribute('data-confirm'); form.submit(); } });
+            openConfirm(msg, form.getAttribute('data-confirm-ok'), form.getAttribute('data-confirm-variant'))
+                .then(ok => { if (ok) { form.removeAttribute('data-confirm'); form.submit(); } });
         }, true);
     })();
 </script>

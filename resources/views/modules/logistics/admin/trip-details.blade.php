@@ -38,7 +38,7 @@
 
     @if(count($alerts))
         <div class="mb-6 p-5 bg-red-50 border border-red-100 rounded-[28px]">
-            <p class="text-[10px] font-black text-red-700 uppercase tracking-widest mb-2">Revisar antes de aprobar</p>
+            <p class="text-[10px] font-black text-red-700 uppercase tracking-widest mb-2">{{ $trip->approved_at ? 'Alertas de este viaje' : 'Revisar antes de aprobar' }}</p>
             <ul class="space-y-1">
                 @foreach($alerts as $a)
                     <li class="text-xs text-red-800"><span class="font-black">⚠ {{ $a['label'] }}:</span> {{ $a['detail'] }}</li>

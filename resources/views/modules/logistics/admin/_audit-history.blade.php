@@ -9,6 +9,7 @@
     $fmt = function ($field, $value) {
         if ($value === null || $value === '') return '—';
         if (is_bool($value) || in_array($field, ['is_holiday'], true)) return $value ? 'Sí' : 'No';
+        if ($field === 'status') return ['active' => 'Abierta', 'completed' => 'Cerrada'][$value] ?? (string) $value;
         if (in_array($field, ['check_in', 'check_out', 'start_time', 'end_time'], true)) {
             try { return \Carbon\Carbon::parse($value)->format('d/m/Y H:i'); } catch (\Throwable $e) { return (string) $value; }
         }

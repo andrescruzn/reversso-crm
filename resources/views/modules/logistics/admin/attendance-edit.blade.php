@@ -77,7 +77,7 @@
 
             <form action="{{ route('attendance.admin.destroy', $attendance->id) }}" method="POST"
                   class="bg-white p-6 md:p-8 rounded-[35px] shadow-sm border border-red-100 space-y-4"
-                  data-confirm="¿Anular esta jornada? Dejará de contar en los reportes (queda en el historial).">
+                  data-confirm="¿Anular esta jornada? Dejará de contar en los reportes (queda en el historial)." data-confirm-ok="Anular">
                 @csrf
                 @method('DELETE')
                 <h3 class="font-black text-red-600 text-sm uppercase italic tracking-tight">Anular jornada</h3>

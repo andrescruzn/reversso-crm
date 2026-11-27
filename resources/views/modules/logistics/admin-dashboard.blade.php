@@ -191,7 +191,7 @@
 
             {{-- Aprobación por lote (las casillas de cada fila apuntan a este form con form="bulk-approve") --}}
             <form id="bulk-approve" action="{{ route('logistics.approve-bulk') }}" method="POST" class="flex items-center gap-3"
-                  data-confirm="¿Aprobar los trayectos seleccionados?">
+                  data-confirm="¿Aprobar los trayectos seleccionados?" data-confirm-variant="success" data-confirm-ok="Aprobar">
                 @csrf
                 <input type="hidden" name="from" value="{{ $filters['from'] }}">
                 <input type="hidden" name="to" value="{{ $filters['to'] }}">
