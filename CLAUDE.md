@@ -88,7 +88,8 @@ app/Modules/
 ```bash
 php artisan test
 ```
-- 115 tests (SQLite en memoria). CI: `.github/workflows/tests.yml` (tests + composer audit en cada push)
+- 140 tests (SQLite en memoria). CI: `.github/workflows/tests.yml` (Pint + tests + composer audit en cada push)
+- Formato: `vendor/bin/pint` antes de commitear. `pint.json` respeta el estilo del proyecto (`=>` alineados, `!$x`, `'a' . $b`)
 - Archivos: AuthTest, UserManagementTest, RoleMiddlewareTest, AttendanceTest, TimeTrackingTest, ProfileTest, ExampleTest
 
 ## Tareas programadas

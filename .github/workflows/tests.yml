@@ -24,6 +24,9 @@ jobs:
       - name: Instalar dependencias
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      - name: Revisar formato del código (Pint, reglas en pint.json)
+        run: vendor/bin/pint --test
+
       - name: Preparar entorno
         run: |
           cp .env.example .env

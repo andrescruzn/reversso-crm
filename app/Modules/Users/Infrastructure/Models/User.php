@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Users\Infrastructure\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class User extends Authenticatable
 {
@@ -69,7 +69,7 @@ class User extends Authenticatable
         return $this->roles()
             ->where(function ($q) use ($role) {
                 $q->where('display_name', $role)
-                ->orWhere('name', $role);
+                    ->orWhere('name', $role);
             })
             ->exists();
     }
@@ -82,7 +82,7 @@ class User extends Authenticatable
         return $this->roles()
             ->where(function ($q) use ($roles) {
                 $q->whereIn('display_name', $roles)
-                  ->orWhereIn('name', $roles);
+                    ->orWhereIn('name', $roles);
             })
             ->exists();
     }
@@ -94,7 +94,6 @@ class User extends Authenticatable
     {
         $this->roles()->syncWithoutDetaching([$role->id]);
     }
-
 
     /**
      * Verifica si el usuario está activo.

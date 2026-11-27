@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-// ✅ Usamos el modelo modular definido en tu arquitectura
 use App\Modules\Users\Infrastructure\Models\Role;
+// ✅ Usamos el modelo modular definido en tu arquitectura
+use Illuminate\Database\Seeder;
 
 /**
  * Seeder para roles del sistema Reversso.

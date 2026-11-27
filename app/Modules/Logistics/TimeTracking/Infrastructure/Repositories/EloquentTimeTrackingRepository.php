@@ -32,6 +32,7 @@ class EloquentTimeTrackingRepository implements TimeTrackingRepositoryInterface
     public function update(TimeTracking $tracking, array $data): TimeTracking
     {
         $tracking->update($data);
+
         return $tracking->fresh();
     }
 

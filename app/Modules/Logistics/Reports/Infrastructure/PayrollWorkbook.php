@@ -61,7 +61,7 @@ final class PayrollWorkbook
      */
     public function build(Collection $summary, Collection $detail, string $from, string $to): Spreadsheet
     {
-        $book = new Spreadsheet();
+        $book = new Spreadsheet;
         $book->getProperties()
             ->setCreator('Reversso CRM')
             ->setLastModifiedBy('Reversso CRM')

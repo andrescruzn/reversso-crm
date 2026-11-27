@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Logistics\Presentation\Http\Controllers;
 
+use App\Common\Support\DateInput;
 use App\Http\Controllers\Controller;
 use App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance;
 use App\Modules\Logistics\Fleet\Application\Services\VehicleOdometerService;
@@ -13,6 +14,7 @@ use App\Modules\Logistics\TimeTracking\Domain\Contracts\TimeTrackingRepositoryIn
 use App\Modules\Logistics\TimeTracking\Infrastructure\Models\TimeTracking;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
@@ -53,8 +55,8 @@ class DashboardController extends Controller
         // ✅ Seguridad: logística operativa es SOLO Conductor
         abort_unless($user->hasRole('Conductor'), 403);
 
-        $from = \App\Common\Support\DateInput::startOfDay($request->get('from'), Carbon::now()->startOfMonth());
-        $to = \App\Common\Support\DateInput::endOfDay($request->get('to'), Carbon::now());
+        $from = DateInput::startOfDay($request->get('from'), Carbon::now()->startOfMonth());
+        $to = DateInput::endOfDay($request->get('to'), Carbon::now());
 
         // ✅ Query base: SOLO registros del usuario
         $baseQuery = TimeTracking::query()
@@ -106,7 +108,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * @param \Illuminate\Support\Collection<int, mixed> $records
+     * @param Collection<int, mixed> $records
      */
     private function getMetrics($records): array
     {
@@ -118,6 +120,7 @@ class DashboardController extends Controller
                 if ($t->end_odometer === null || $t->start_odometer === null) {
                     return 0;
                 }
+
                 return max(0, (int) $t->end_odometer - (int) $t->start_odometer);
             }),
 
@@ -126,6 +129,7 @@ class DashboardController extends Controller
                 if (!$t->end_time) {
                     return 0;
                 }
+
                 return Carbon::parse($t->start_time)->diffInHours(Carbon::parse($t->end_time));
             }),
         ];

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\Users\Infrastructure\Models\Role;
 use App\Modules\Users\Infrastructure\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class UserManagementTest extends TestCase
@@ -103,7 +104,7 @@ class UserManagementTest extends TestCase
 
         // Verify new password works
         $this->assertTrue(
-            \Illuminate\Support\Facades\Hash::check('newpassword1', $user->fresh()->password)
+            Hash::check('newpassword1', $user->fresh()->password)
         );
     }
 

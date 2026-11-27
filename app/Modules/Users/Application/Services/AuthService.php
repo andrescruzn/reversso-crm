@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Users\Application\Services;
 
 use App\Common\Services\ServiceResult;
-use App\Modules\Users\Infrastructure\Models\User;
 use Illuminate\Support\Facades\Auth;
 
 class AuthService
@@ -23,6 +22,7 @@ class AuthService
 
         if (!$user->isActive()) {
             Auth::logout();
+
             return ServiceResult::fail('Usuario inactivo.', 403);
         }
 

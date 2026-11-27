@@ -15,7 +15,6 @@ use Illuminate\Support\Collection as SupportCollection;
  */
 interface TimeTrackingRepositoryInterface
 {
-
     /**
      * Obtener registro activo (IN_PROGRESS) de un usuario.
      */

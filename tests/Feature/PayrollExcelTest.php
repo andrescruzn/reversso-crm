@@ -7,6 +7,7 @@ use App\Modules\Users\Infrastructure\Models\Role;
 use App\Modules\Users\Infrastructure\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use Tests\TestCase;
 
 /**
@@ -34,7 +35,7 @@ class PayrollExcelTest extends TestCase
     }
 
     /** Descarga el Excel y lo abre con PhpSpreadsheet. */
-    private function downloadWorkbook(string $from, string $to): \PhpOffice\PhpSpreadsheet\Spreadsheet
+    private function downloadWorkbook(string $from, string $to): Spreadsheet
     {
         $response = $this->actingAs($this->admin)->get(route('attendance.export-excel', ['from' => $from, 'to' => $to]));
         $response->assertOk();

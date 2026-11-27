@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Modules\Logistics\TimeTracking\Domain\Contracts\TimeTrackingRepositoryInterface;
-use App\Modules\Logistics\TimeTracking\Infrastructure\Repositories\EloquentTimeTrackingRepository;
 use App\Modules\Logistics\Attendance\Domain\Contracts\AttendanceRepositoryInterface;
 use App\Modules\Logistics\Attendance\Infrastructure\Persistence\EloquentAttendanceRepository;
-use Illuminate\Support\ServiceProvider;
+use App\Modules\Logistics\Presentation\Http\ViewComposers\AdminPendingComposer;
+use App\Modules\Logistics\TimeTracking\Domain\Contracts\TimeTrackingRepositoryInterface;
+use App\Modules\Logistics\TimeTracking\Infrastructure\Repositories\EloquentTimeTrackingRepository;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
 
 /**
  * Service Provider de la aplicación.
@@ -49,9 +51,9 @@ class AppServiceProvider extends ServiceProvider
         Paginator::useTailwind();
 
         // Contadores de pendientes del admin (menú lateral e inicio)
-        \Illuminate\Support\Facades\View::composer(
+        View::composer(
             ['layouts.crm', 'crm.admin_home'],
-            \App\Modules\Logistics\Presentation\Http\ViewComposers\AdminPendingComposer::class
+            AdminPendingComposer::class
         );
     }
 }

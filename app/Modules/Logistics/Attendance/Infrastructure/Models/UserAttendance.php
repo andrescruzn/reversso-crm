@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Logistics\Attendance\Infrastructure\Models;
 
 use App\Modules\Logistics\Attendance\Infrastructure\Observers\UserAttendanceObserver;
+use App\Modules\Users\Infrastructure\Models\User;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 #[ObservedBy(UserAttendanceObserver::class)]
 class UserAttendance extends Model
@@ -47,14 +50,14 @@ class UserAttendance extends Model
     /**
      * Fecha mínima (inicio de día) que el conductor puede tocar.
      */
-    public static function editWindowStart(): \Illuminate\Support\Carbon
+    public static function editWindowStart(): Carbon
     {
         return now()->subDays(self::EDIT_WINDOW_DAYS)->startOfDay();
     }
 
-    public function user(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function user(): BelongsTo
     {
-        return $this->belongsTo(\App\Modules\Users\Infrastructure\Models\User::class, 'user_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     /**

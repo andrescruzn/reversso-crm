@@ -1,8 +1,11 @@
 <?php
 
+use App\Common\Http\Middleware\EnsureUserIsActive;
+use App\Common\Http\Middleware\RoleMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -13,15 +16,15 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         // REGISTRO DEL ALIAS PARA TUS RUTAS
         $middleware->alias([
-            'role'   => \App\Common\Http\Middleware\RoleMiddleware::class,
-            'active' => \App\Common\Http\Middleware\EnsureUserIsActive::class,
+            'role'   => RoleMiddleware::class,
+            'active' => EnsureUserIsActive::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Sesión expirada / token CSRF vencido (419).
         // Laravel convierte TokenMismatchException en HttpException(419) ANTES de
         // llamar a los callbacks, por eso se captura HttpException y no el original.
-        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, $request) {
+        $exceptions->render(function (HttpException $e, $request) {
             if ($e->getStatusCode() !== 419) {
                 return null;
             }

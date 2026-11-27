@@ -90,7 +90,6 @@ final class AdminAttendanceController extends Controller
             trim((string) $request->input('reason'))
         );
 
-
         return redirect()
             ->route('attendance.admin.edit', $attendance->id)
             ->with('success', $wasOpen ? 'Jornada cerrada.' : 'Jornada corregida.');
@@ -113,7 +112,6 @@ final class AdminAttendanceController extends Controller
 
         Audit::record($attendance, 'admin_deleted', Audit::snapshot($attendance), null, trim((string) $request->input('reason')));
         $attendance->delete(); // soft delete: se puede recuperar desde la base de datos
-
 
         return redirect()
             ->route('attendance.report', ['user_id' => $attendance->user_id])

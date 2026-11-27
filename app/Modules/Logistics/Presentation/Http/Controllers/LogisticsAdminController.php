@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Logistics\Presentation\Http\Controllers;
 
 use App\Common\Audit\Audit;
+use App\Common\Support\Csv;
+use App\Common\Support\DateInput;
 use App\Http\Controllers\Controller;
 use App\Modules\Logistics\TimeTracking\Application\Services\TripAlertService;
 use App\Modules\Logistics\TimeTracking\Domain\Contracts\TimeTrackingRepositoryInterface;
@@ -41,9 +43,9 @@ class LogisticsAdminController extends Controller
             // 2) RANGO DE FECHAS (por end_time)
             // ================================================================
             // Fechas inválidas en la URL → valores por defecto (no error 500)
-            $fromDate = \App\Common\Support\DateInput::startOfDay($fromDateStr, Carbon::today('America/Bogota')->startOfMonth());
+            $fromDate = DateInput::startOfDay($fromDateStr, Carbon::today('America/Bogota')->startOfMonth());
 
-            $toDate = \App\Common\Support\DateInput::endOfDay($toDateStr, Carbon::today('America/Bogota'));
+            $toDate = DateInput::endOfDay($toDateStr, Carbon::today('America/Bogota'));
 
             // ================================================================
             // 3) LISTA DE CONDUCTORES ACTIVOS
@@ -110,11 +112,13 @@ class LogisticsAdminController extends Controller
 
             $inPlant = $onlyAttendance->filter(function ($person) use ($lastDestinations) {
                 $dest = $lastDestinations[$person->user_id] ?? null;
+
                 return $dest === null || mb_strtolower(trim($dest)) === 'oficina reversso';
             })->values();
 
             $outOfBase = $onlyAttendance->filter(function ($person) use ($lastDestinations) {
                 $dest = $lastDestinations[$person->user_id] ?? null;
+
                 return $dest !== null && mb_strtolower(trim($dest)) !== 'oficina reversso';
             })->values();
 
@@ -294,9 +298,9 @@ class LogisticsAdminController extends Controller
 
         // Fechas inválidas en la URL → valores por defecto (no error 500)
 
-        $fromDate = \App\Common\Support\DateInput::startOfDay($fromDateStr, Carbon::today('America/Bogota')->startOfMonth());
+        $fromDate = DateInput::startOfDay($fromDateStr, Carbon::today('America/Bogota')->startOfMonth());
 
-        $toDate = \App\Common\Support\DateInput::endOfDay($toDateStr, Carbon::today('America/Bogota'));
+        $toDate = DateInput::endOfDay($toDateStr, Carbon::today('America/Bogota'));
 
         $query = TimeTracking::with('user')
             ->whereNotNull('end_time')
@@ -345,8 +349,8 @@ class LogisticsAdminController extends Controller
 
                 fputcsv($file, [
                     $t->id,
-                    \App\Common\Support\Csv::safe($t->user->name ?? 'N/A'),
-                    \App\Common\Support\Csv::safe(trim(($t->origin ?? '') . ' - ' . ($t->destination ?? ''))),
+                    Csv::safe($t->user->name ?? 'N/A'),
+                    Csv::safe(trim(($t->origin ?? '') . ' - ' . ($t->destination ?? ''))),
                     $dist . ' KM',
                     $t->end_time,
                     $estadoTexto,

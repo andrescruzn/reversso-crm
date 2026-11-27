@@ -43,6 +43,7 @@ class AuthController extends Controller
 
         RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
+
         return redirect()->intended(route('dashboard'));
     }
 

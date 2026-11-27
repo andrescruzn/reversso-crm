@@ -2,11 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Users\Infrastructure\Models\Role;
-use App\Modules\Users\Infrastructure\Models\User;
 use App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance;
 use App\Modules\Logistics\Fleet\Infrastructure\Models\Vehicle;
 use App\Modules\Logistics\TimeTracking\Infrastructure\Models\TimeTracking;
+use App\Modules\Users\Infrastructure\Models\Role;
+use App\Modules\Users\Infrastructure\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 

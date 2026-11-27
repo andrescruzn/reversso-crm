@@ -39,7 +39,7 @@ class Audit extends Model
     public const FIELDS = [
         'attendance' => ['check_in', 'check_out', 'is_holiday', 'status'],
         'trip'       => ['vehicle_plate', 'origin', 'destination', 'start_time', 'end_time',
-                         'start_odometer', 'end_odometer', 'is_holiday', 'observations', 'approved_by'],
+            'start_odometer', 'end_odometer', 'is_holiday', 'observations', 'approved_by'],
     ];
 
     /** Texto para mostrar en pantalla. */
