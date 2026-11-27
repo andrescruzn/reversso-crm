@@ -22,4 +22,4 @@ Una spec por requerimiento: **qué** se construye y **cómo se sabe que quedó b
 
 | Spec | Estado |
 |---|---|
-| — | — |
+| [Catálogo de vehículos](2026-11-27-catalogo-vehiculos.md) | Borrador |
