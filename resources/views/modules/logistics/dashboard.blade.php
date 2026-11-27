@@ -29,21 +29,23 @@
             @endif
 
         @else
-            <div class="bg-white border-2 border-green-100 p-4 rounded-2xl flex items-center gap-4 shadow-sm w-max">
-                <div class="relative flex">
-                    <span class="absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75 animate-ping"></span>
+            <div class="bg-white border-2 border-green-100 px-5 py-4 rounded-2xl flex items-center gap-4 shadow-sm w-full lg:w-auto">
+                <div class="relative flex shrink-0">
+                    <span class="absolute inline-flex h-full w-full rounded-xl bg-green-400 opacity-75 animate-ping"></span>
                     <div class="relative bg-green-500 text-white p-2 rounded-xl">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z" />
                         </svg>
                     </div>
                 </div>
-                <div>
-                    <p class="text-[9px] font-black text-green-500 uppercase tracking-widest">En ruta activa</p>
-                    <p class="text-xs font-black text-gray-900 italic">
-                        <span class="bg-gray-900 text-white px-2 py-0.5 rounded mr-1">{{ $activeTracking->vehicle_plate ?? 'S/P' }}</span>
-                        • {{ $activeTracking->origin }}
-                    </p>
+                <div class="min-w-0">
+                    <p class="text-[10px] font-black text-green-600 uppercase tracking-widest mb-2">En ruta activa</p>
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <span class="bg-gray-900 text-white text-xs font-black tracking-wider px-3 py-1 rounded-lg">{{ $activeTracking->vehicle_plate ?? 'S/P' }}</span>
+                        <span class="text-xs font-bold text-gray-500">
+                            Desde <span class="font-black text-gray-900">{{ $activeTracking->origin }}</span>
+                        </span>
+                    </div>
                 </div>
             </div>
         @endif
