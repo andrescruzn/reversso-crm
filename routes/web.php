@@ -81,6 +81,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::middleware(['role:Administrador'])->group(function () {
             Route::get('/report', [AttendanceReportController::class, 'index'])->name('report');
             Route::get('/export', [AttendanceReportController::class, 'export'])->name('export');
+            Route::get('/export-excel', [AttendanceReportController::class, 'exportExcel'])->name('export-excel');
             Route::get('/refresh-cache/{userId}', [AttendanceReportController::class, 'refreshCache'])->name('refresh-cache');
 
             // Corrección de jornadas por el admin (con motivo + historial)

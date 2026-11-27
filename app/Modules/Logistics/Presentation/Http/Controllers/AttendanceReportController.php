@@ -11,12 +11,14 @@ use App\Http\Controllers\Controller;
 use App\Modules\Logistics\Attendance\Application\Services\AttendanceReportService;
 use App\Modules\Logistics\Overtime\Application\Services\OvertimeCalculatorService;
 use App\Modules\Logistics\Overtime\Domain\ValueObjects\HoursBreakdown;
+use App\Modules\Logistics\Reports\Infrastructure\PayrollWorkbook;
 use App\Modules\Users\Infrastructure\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -81,6 +83,32 @@ final class AttendanceReportController extends Controller
             'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
             'Pragma' => 'no-cache',
             'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /**
+     * Excel para contabilidad: resumen por conductor + detalle por jornada +
+     * notas del cálculo. Usa los mismos filtros que la pantalla.
+     */
+    public function exportExcel(Request $request, PayrollWorkbook $workbook): StreamedResponse
+    {
+        $filters = $this->parseFilters($request);
+
+        $book = $workbook->build(
+            $this->report->summaryByDriver($filters),
+            $this->report->exportRows($filters),
+            $filters['from'],
+            $filters['to']
+        );
+
+        $fileName = sprintf('horas_%s_a_%s.xlsx', $filters['from'], $filters['to']);
+
+        return response()->streamDownload(function () use ($book) {
+            (new Xlsx($book))->save('php://output');
+            $book->disconnectWorksheets();
+        }, $fileName, [
+            'Content-Type'  => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
         ]);
     }
 

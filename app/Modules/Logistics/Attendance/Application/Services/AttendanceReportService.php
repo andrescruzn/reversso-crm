@@ -46,7 +46,7 @@ final class AttendanceReportService
     /**
      * Una fila por conductor con sus horas totales del rango, ordenado por nombre.
      *
-     * @return Collection<int, object{user_id:int, user_name:string, hours:HoursBreakdown}>
+     * @return Collection<int, object{user_id:int, user_name:string, shifts:int, hours:HoursBreakdown}>
      */
     public function summaryByDriver(array $filters): Collection
     {
@@ -61,6 +61,7 @@ final class AttendanceReportService
                 return (object) [
                     'user_id'   => (int) $first->user_id,
                     'user_name' => (string) $first->user_name,
+                    'shifts'    => $shifts->count(),
                     'hours'     => HoursBreakdown::fromArray(
                         (array) ($payload['breakdown'] ?? []),
                         (float) ($payload['total_hours'] ?? 0)

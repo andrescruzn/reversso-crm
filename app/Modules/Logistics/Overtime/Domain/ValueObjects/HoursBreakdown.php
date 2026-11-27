@@ -15,12 +15,29 @@ namespace App\Modules\Logistics\Overtime\Domain\ValueObjects;
  */
 final readonly class HoursBreakdown
 {
+    /**
+     * Las 8 categorías que liquida la nómina, en el orden del reporte:
+     * clave del calculador → nombre para contabilidad.
+     */
+    public const CATEGORIES = [
+        'regular_day'            => 'Ordinaria diurna',
+        'regular_night'          => 'Ordinaria nocturna',
+        'holiday_day'            => 'Dominical/festiva diurna',
+        'holiday_night'          => 'Dominical/festiva nocturna',
+        'overtime_day'           => 'Extra diurna',
+        'overtime_night'         => 'Extra nocturna',
+        'overtime_holiday_day'   => 'Extra dominical/festiva diurna',
+        'overtime_holiday_night' => 'Extra dominical/festiva nocturna',
+    ];
+
     private function __construct(
         public float $regular,          // ordinarias (día + noche)
         public float $holiday,          // dominical/festivo ordinario
         public float $overtimeHoliday,  // dominical/festivo que además es extra
         public float $overtime,         // toda la extra (incluye overtimeHoliday)
         public float $total,
+        /** @var array<string, float> horas por cada clave de CATEGORIES */
+        public array $byCategory = [],
     ) {}
 
     /**
@@ -36,6 +53,7 @@ final readonly class HoursBreakdown
             overtimeHoliday: $overtimeHoliday,
             overtime: (float) (($b['overtime_day'] ?? 0) + ($b['overtime_night'] ?? 0)) + $overtimeHoliday,
             total: $total,
+            byCategory: array_map(fn ($key) => (float) ($b[$key] ?? 0), array_combine(array_keys(self::CATEGORIES), array_keys(self::CATEGORIES))),
         );
     }
 
