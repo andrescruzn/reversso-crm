@@ -62,7 +62,11 @@ final class PayrollWorkbook
     public function build(Collection $summary, Collection $detail, string $from, string $to): Spreadsheet
     {
         $book = new Spreadsheet();
-        $book->getProperties()->setCreator('Reversso CRM')->setTitle("Horas {$from} a {$to}");
+        $book->getProperties()
+            ->setCreator('Reversso CRM')
+            ->setLastModifiedBy('Reversso CRM')
+            ->setCompany('Reversso')
+            ->setTitle("Horas {$from} a {$to}");
         $book->getDefaultStyle()->getFont()->setName('Calibri')->setSize(11);
 
         $period = Carbon::parse($from)->format('d/m/Y') . ' al ' . Carbon::parse($to)->format('d/m/Y');
