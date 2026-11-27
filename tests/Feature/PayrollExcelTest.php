@@ -57,38 +57,64 @@ class PayrollExcelTest extends TestCase
 
         $this->assertSame(['Resumen', 'Detalle', 'Notas'], $book->getSheetNames());
 
-        // Resumen: Conductor | Jornadas | Ord. diurna | … | Extra diurna (G) | … | Total (K)
+        // Resumen: encabezado en dos niveles (fila 5 grupos, fila 6 diurna/nocturna)
+        // Conductor | Jornadas | Ordinarias D/N | Dominicales D/N | Extras D/N (G/H) | Extras dom. D/N | Total (K)
         $summary = $book->getSheetByName('Resumen');
         $this->assertSame('Conductor', $summary->getCell('A5')->getValue());
-        $this->assertSame('Juan Pérez', $summary->getCell('A6')->getValue());
-        $this->assertEquals(2, $summary->getCell('B6')->getValue());
-        $this->assertEqualsWithDelta(12.0, $summary->getCell('C6')->getValue(), 0.01);
-        $this->assertEqualsWithDelta(2.0, $summary->getCell('G6')->getValue(), 0.01);
-        $this->assertEqualsWithDelta(14.0, $summary->getCell('K6')->getValue(), 0.01);
+        $this->assertSame('Ordinarias', $summary->getCell('C5')->getValue());
+        $this->assertSame('Extras', $summary->getCell('G5')->getValue());
+        $this->assertSame('Diurna', $summary->getCell('G6')->getValue());
+        $this->assertSame('Total horas', $summary->getCell('K5')->getValue());
+        $this->assertSame('Juan Pérez', $summary->getCell('A7')->getValue());
+        $this->assertEquals(2, $summary->getCell('B7')->getValue());
+        $this->assertEqualsWithDelta(12.0, $summary->getCell('C7')->getValue(), 0.01);
+        $this->assertEqualsWithDelta(2.0, $summary->getCell('G7')->getValue(), 0.01);
+        $this->assertEqualsWithDelta(14.0, $summary->getCell('K7')->getValue(), 0.01);
+
+        // Ceros se muestran como guion
+        $this->assertSame('–', $summary->getCell('D7')->getFormattedValue());
 
         // Totales con fórmula
-        $this->assertSame('TOTAL', $summary->getCell('A7')->getValue());
-        $this->assertSame('=SUM(K6:K6)', $summary->getCell('K7')->getValue());
-        $this->assertEqualsWithDelta(14.0, $summary->getCell('K7')->getCalculatedValue(), 0.01);
+        $this->assertSame('TOTAL', $summary->getCell('A8')->getValue());
+        $this->assertSame('=SUM(K7:K7)', $summary->getCell('K8')->getValue());
+        $this->assertEqualsWithDelta(14.0, $summary->getCell('K8')->getCalculatedValue(), 0.01);
 
-        // Detalle: una fila por jornada, con cómo se registró
+        // Detalle: Conductor | Fecha | Día | Entrada | Salida | Registro | 8 categorías | Total (O)
         $detail = $book->getSheetByName('Detalle');
-        $this->assertSame('Normal', $detail->getCell('D6')->getValue());
-        $this->assertSame('Manual', $detail->getCell('D7')->getValue());
-        $this->assertEqualsWithDelta(10.0, $detail->getCell('M6')->getValue(), 0.01);
-        $this->assertEqualsWithDelta(4.0, $detail->getCell('M7')->getValue(), 0.01);
+        $this->assertSame('Martes', $detail->getCell('C7')->getValue());
+        $this->assertSame('07:00', $detail->getCell('D7')->getFormattedValue());
+        $this->assertSame('17:00', $detail->getCell('E7')->getFormattedValue());
+        $this->assertSame('Normal', $detail->getCell('F7')->getValue());
+        $this->assertSame('Manual', $detail->getCell('F8')->getValue());
+        $this->assertEqualsWithDelta(10.0, $detail->getCell('O7')->getValue(), 0.01);
+        $this->assertEqualsWithDelta(4.0, $detail->getCell('O8')->getValue(), 0.01);
+
+        // Subtotal por conductor
+        $this->assertSame('Subtotal Juan Pérez', $detail->getCell('A9')->getValue());
+        $this->assertEqualsWithDelta(14.0, $detail->getCell('O9')->getCalculatedValue(), 0.01);
 
         // Notas explican la regla
         $notes = $book->getSheetByName('Notas');
         $this->assertStringContainsString('contabilidad valida y corrige', mb_strtolower((string) $notes->getCell('B3')->getValue()));
     }
 
+    public function test_un_domingo_se_marca_y_un_turno_nocturno_muestra_la_fecha_de_salida(): void
+    {
+        // Domingo 15/11/2026 de 20:00 a 02:00 del lunes
+        UserAttendance::create(['user_id' => $this->conductor->id, 'check_in' => '2026-11-15 20:00:00', 'check_out' => '2026-11-16 02:00:00', 'status' => 'completed']);
+
+        $detail = $this->downloadWorkbook('2026-11-01', '2026-11-30')->getSheetByName('Detalle');
+
+        $this->assertSame('Domingo', $detail->getCell('C7')->getValue());
+        $this->assertSame('16/11 02:00', $detail->getCell('E7')->getFormattedValue());
+    }
+
     public function test_sin_jornadas_el_excel_sale_vacio_pero_valido(): void
     {
         $book = $this->downloadWorkbook('2026-10-01', '2026-10-31');
 
-        $this->assertSame('TOTAL', $book->getSheetByName('Resumen')->getCell('A6')->getValue());
-        $this->assertNull($book->getSheetByName('Detalle')->getCell('A6')->getValue());
+        $this->assertSame('TOTAL', $book->getSheetByName('Resumen')->getCell('A7')->getValue());
+        $this->assertNull($book->getSheetByName('Detalle')->getCell('A7')->getValue());
     }
 
     public function test_el_conductor_no_puede_descargarlo(): void
