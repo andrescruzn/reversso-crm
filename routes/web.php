@@ -14,8 +14,9 @@ Route::get('/', fn() => redirect()->route('login'));
 
 // Autenticación
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-// Máx. 5 intentos por minuto (por IP) para frenar adivinar contraseñas
-Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+// Límite por correo+IP dentro del controlador (5/min, con mensaje claro).
+// Este throttle por IP es solo un tope general contra ataques masivos.
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:20,1');
 
 Route::middleware(['auth', 'active'])->group(function () {
 
@@ -48,6 +49,9 @@ Route::middleware(['auth', 'active'])->group(function () {
     })->name('dashboard');
 
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
+    // Mantiene viva la sesión mientras la app está abierta (lo llama el layout).
+    Route::get('/keep-alive', fn () => response()->noContent())->name('keep-alive');
 
     // ==========================================================
     // MI PERFIL (todos los usuarios autenticados)

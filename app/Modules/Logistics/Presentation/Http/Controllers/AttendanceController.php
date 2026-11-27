@@ -413,17 +413,24 @@ final class AttendanceController extends Controller
     {
         $userId = (int) Auth::id();
 
+        $windowStart = UserAttendance::editWindowStart();
+
         $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
-            'check_in'   => ['required', 'date'],
-            'check_out'  => ['required', 'date', 'after:check_in'],
+            'check_in'   => ['required', 'date', 'after_or_equal:' . $windowStart->toDateTimeString(), 'before_or_equal:now'],
+            'check_out'  => ['required', 'date', 'after:check_in', 'before_or_equal:now'],
             'is_holiday' => ['nullable', 'boolean'],
         ], [
-            'check_in.required'  => 'La fecha y hora de entrada es obligatoria.',
-            'check_in.date'      => 'La fecha de entrada no es válida.',
-            'check_out.required' => 'La fecha y hora de salida es obligatoria.',
-            'check_out.date'     => 'La fecha de salida no es válida.',
-            'check_out.after'    => 'La hora de salida debe ser posterior a la de entrada.',
+            'check_in.required'         => 'La fecha y hora de entrada es obligatoria.',
+            'check_in.date'             => 'La fecha de entrada no es válida.',
+            'check_in.after_or_equal'   => 'Solo puedes registrar jornadas de los últimos ' . UserAttendance::EDIT_WINDOW_DAYS . ' días.',
+            'check_in.before_or_equal'  => 'La entrada no puede estar en el futuro.',
+            'check_out.required'        => 'La fecha y hora de salida es obligatoria.',
+            'check_out.date'            => 'La fecha de salida no es válida.',
+            'check_out.after'           => 'La hora de salida debe ser posterior a la de entrada.',
+            'check_out.before_or_equal' => 'La salida no puede estar en el futuro.',
         ]);
+
+        $validator->after(fn ($v) => $this->validateMaxShiftLength($v, $request));
 
         if ($validator->fails()) {
             return redirect()
@@ -505,6 +512,8 @@ final class AttendanceController extends Controller
             'check_out.before_or_equal'=> 'La salida no puede estar en el futuro.',
         ]);
 
+        $validator->after(fn ($v) => $this->validateMaxShiftLength($v, $request));
+
         if ($validator->fails()) {
             return redirect()
                 ->back()
@@ -572,16 +581,27 @@ final class AttendanceController extends Controller
     {
         $userId = (int) Auth::id();
 
-        if ($this->getActiveAttendance($userId)) {
+        // Transacción + bloqueo del usuario: un doble toque no crea dos jornadas.
+        $created = \Illuminate\Support\Facades\DB::transaction(function () use ($userId, $request) {
+            User::whereKey($userId)->lockForUpdate()->first();
+
+            if ($this->getActiveAttendance($userId)) {
+                return false;
+            }
+
+            UserAttendance::create([
+                'user_id'    => $userId,
+                'check_in'   => now(),
+                'is_holiday' => $request->has('is_holiday'),
+                'status'     => 'active',
+            ]);
+
+            return true;
+        });
+
+        if (!$created) {
             return redirect()->back()->with('error', 'Ya tienes una jornada activa.');
         }
-
-        UserAttendance::create([
-            'user_id'    => $userId,
-            'check_in'   => now(),
-            'is_holiday' => $request->has('is_holiday'),
-            'status'     => 'active',
-        ]);
 
         OvertimeCalculatorService::clearCacheForUser($userId);
 
@@ -644,6 +664,25 @@ final class AttendanceController extends Controller
         }
 
         return $query;
+    }
+
+    /**
+     * Rechaza jornadas más largas que UserAttendance::MAX_SHIFT_HOURS.
+     */
+    private function validateMaxShiftLength(\Illuminate\Validation\Validator $validator, Request $request): void
+    {
+        if ($validator->errors()->isNotEmpty()) {
+            return;
+        }
+
+        $hours = Carbon::parse($request->input('check_in'))->diffInMinutes(Carbon::parse($request->input('check_out'))) / 60;
+
+        if ($hours > UserAttendance::MAX_SHIFT_HOURS) {
+            $validator->errors()->add(
+                'check_out',
+                'Una jornada no puede durar más de ' . UserAttendance::MAX_SHIFT_HOURS . ' horas. Revisa la fecha y hora de salida.'
+            );
+        }
     }
 
     /**

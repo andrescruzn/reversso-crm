@@ -18,13 +18,31 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        // Sesion expirada: redirigir al login con mensaje amigable
-        $exceptions->renderable(function (\Illuminate\Session\TokenMismatchException $e, $request) {
-            if ($request->expectsJson()) {
-                return response()->json(['msg' => 'Sesion expirada.', 'errorCode' => 419], 419);
+        // Sesión expirada / token CSRF vencido (419).
+        // Laravel convierte TokenMismatchException en HttpException(419) ANTES de
+        // llamar a los callbacks, por eso se captura HttpException y no el original.
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, $request) {
+            if ($e->getStatusCode() !== 419) {
+                return null;
             }
 
+            if ($request->expectsJson()) {
+                return response()->json(['msg' => 'Sesión expirada.', 'errorCode' => 419], 419);
+            }
+
+            $input = $request->except(['_token', '_method', 'password', 'password_confirmation', 'current_password']);
+
+            // Sigue logueado (token viejo en una pestaña abierta): volver al formulario con lo escrito.
+            if (auth()->check()) {
+                return redirect()->back()
+                    ->withInput($input)
+                    ->with('error', 'La página llevaba mucho tiempo abierta. Revisa los datos y vuelve a enviar.');
+            }
+
+            // Sesión vencida: al iniciar sesión, volver a la pantalla donde estaba.
+            session()->put('url.intended', url()->previous());
+
             return redirect()->route('login')
-                ->with('error', 'Tu sesion ha expirado. Por favor inicia sesion nuevamente.');
+                ->with('error', 'Tu sesión se venció. Inicia sesión otra vez para continuar.');
         });
     })->create();

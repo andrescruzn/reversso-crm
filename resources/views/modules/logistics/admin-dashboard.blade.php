@@ -233,7 +233,7 @@
                                     <input type="hidden" name="status" value="{{ $filters['status'] }}">
                                     <input type="hidden" name="search" value="{{ $search }}">
                                     <input type="hidden" name="trips_page" value="{{ $currentPage }}">
-                                    <button type="submit" class="bg-red-500 text-white px-4 py-1.5 rounded-xl text-[9px] font-black uppercase shadow-md active:scale-95">Desaprobar</button>
+                                    <button type="submit" class="bg-red-500 text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase shadow-md active:scale-95">Desaprobar</button>
                                 </form>
                                 @endif
 
@@ -245,7 +245,7 @@
                                     <input type="hidden" name="status" value="{{ $filters['status'] }}">
                                     <input type="hidden" name="search" value="{{ $search }}">
                                     <input type="hidden" name="trips_page" value="{{ $currentPage }}">
-                                    <button type="submit" class="bg-green-500 text-white px-4 py-1.5 rounded-xl text-[9px] font-black uppercase shadow-md active:scale-95">Aprobar</button>
+                                    <button type="submit" class="bg-green-500 text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase shadow-md active:scale-95">Aprobar</button>
                                 </form>
                                 @endif
                             </div>
@@ -287,7 +287,7 @@
 
                 {{-- Acciones --}}
                 <div class="flex items-center gap-2">
-                    <a href="{{ route('logistics.trip.show', $trip->id) }}" class="text-[9px] font-black text-gray-900 border-b-2 border-reversso uppercase italic mr-auto">Detalle</a>
+                    <a href="{{ route('logistics.trip.show', $trip->id) }}" class="inline-flex items-center min-h-[44px] text-[11px] font-black text-gray-900 border-b-2 border-reversso uppercase italic mr-auto">Detalle</a>
 
                     @php $currentPage = $completedToday->currentPage(); @endphp
 
@@ -299,7 +299,7 @@
                         <input type="hidden" name="status" value="{{ $filters['status'] }}">
                         <input type="hidden" name="search" value="{{ $search }}">
                         <input type="hidden" name="trips_page" value="{{ $currentPage }}">
-                        <button type="submit" class="bg-red-500 text-white px-3.5 py-1.5 rounded-xl text-[9px] font-black uppercase shadow-md active:scale-95">Desaprobar</button>
+                        <button type="submit" class="min-h-[44px] bg-red-500 text-white px-4 rounded-xl text-[11px] font-black uppercase shadow-md active:scale-95">Desaprobar</button>
                     </form>
                     @endif
 
@@ -311,7 +311,7 @@
                         <input type="hidden" name="status" value="{{ $filters['status'] }}">
                         <input type="hidden" name="search" value="{{ $search }}">
                         <input type="hidden" name="trips_page" value="{{ $currentPage }}">
-                        <button type="submit" class="bg-green-500 text-white px-3.5 py-1.5 rounded-xl text-[9px] font-black uppercase shadow-md active:scale-95">Aprobar</button>
+                        <button type="submit" class="min-h-[44px] bg-green-500 text-white px-4 rounded-xl text-[11px] font-black uppercase shadow-md active:scale-95">Aprobar</button>
                     </form>
                     @endif
                 </div>

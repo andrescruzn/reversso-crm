@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login | Reversso CRM</title>
     {{-- Estilos compilados localmente (antes: Play CDN cdn.tailwindcss.com, fallaba en redes WiFi lentas/filtradas) --}}
     <link rel="stylesheet" href="{{ asset('css/crm.css') }}?v={{ @filemtime(public_path('css/crm.css')) }}">
@@ -36,6 +36,17 @@
                     <p class="text-[10px] md:text-xs font-bold text-gray-400 mt-2 uppercase italic">Ingrese sus credenciales</p>
                 </header>
 
+                @if(session('error'))
+                    <div class="mb-6 p-4 bg-red-50 border border-red-100 rounded-2xl text-xs font-bold text-red-700 text-center">
+                        {{ session('error') }}
+                    </div>
+                @endif
+                @if(session('status'))
+                    <div class="mb-6 p-4 bg-green-50 border border-green-100 rounded-2xl text-xs font-bold text-green-700 text-center">
+                        {{ session('status') }}
+                    </div>
+                @endif
+
                 <form class="space-y-5 md:space-y-6" action="{{ route('login') }}" method="POST">
                     @csrf
 
@@ -43,7 +54,7 @@
                     <div>
                         <label for="email" class="block text-[9px] md:text-[10px] font-black text-gray-400 uppercase tracking-widest ml-2 mb-2 italic">Correo Electrónico</label>
                         <div class="mt-1">
-                            <input id="email" name="email" type="email" required
+                            <input id="email" name="email" type="email" value="{{ old('email') }}" required
                                 class="block w-full rounded-2xl border-gray-100 bg-gray-50/50 py-3 md:py-3.5 px-5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-200 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-[#E8960C] sm:text-sm font-bold transition-all"
                                 placeholder="usuario@reversso.com">
                         </div>

@@ -3,7 +3,7 @@
 <html lang="es" class="h-full bg-white">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>REVERSSO CRM</title>
     {{-- Estilos compilados localmente (antes: Play CDN cdn.tailwindcss.com, fallaba en redes WiFi lentas/filtradas) --}}
     <link rel="stylesheet" href="{{ asset('css/crm.css') }}?v={{ @filemtime(public_path('css/crm.css')) }}">
@@ -20,7 +20,13 @@
         @media (max-width: 768px) {
             .sidebar-closed { transform: translateX(-100%); }
             .sidebar-open { transform: translateX(0); }
+
+            /* iOS hace zoom en campos con letra < 16px; así no hace falta bloquear el zoom */
+            input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }
         }
+
+        /* Botón mientras se envía el formulario (anti doble toque) */
+        button[data-submitting] { opacity: .6; cursor: wait; pointer-events: none; }
     </style>
 </head>
 
@@ -149,6 +155,12 @@
                     </div>
                 @endif
 
+                @if(session('warning'))
+                    <div class="hidden lg:flex items-center gap-2 px-4 py-2 bg-orange-50 border border-orange-100 rounded-full">
+                        <span class="text-[10px] font-black text-orange-600 uppercase italic">{{ session('warning') }}</span>
+                    </div>
+                @endif
+
                 <div class="hidden md:flex items-center gap-2 bg-gray-50 px-4 py-2 rounded-full border border-gray-100">
                     <span class="text-[10px] font-black text-gray-400 uppercase tracking-widest border-r border-gray-200 pr-2">
                         {{ now()->translatedFormat('d M') }}
@@ -159,6 +171,19 @@
                 </div>
             </div>
         </header>
+
+        {{-- AVISOS EN CELULAR/TABLET (en escritorio se ven arriba a la derecha) --}}
+        @foreach (['error' => 'bg-red-600', 'warning' => 'bg-orange-500', 'success' => 'bg-green-600'] as $type => $bg)
+            @if(session($type))
+                <div class="flash-toast lg:hidden fixed top-24 inset-x-4 z-[150] {{ $bg }} text-white rounded-2xl shadow-2xl px-5 py-4 flex items-start gap-3"
+                     role="{{ $type === 'error' ? 'alert' : 'status' }}"
+                     data-autohide="{{ $type === 'success' ? 5000 : 0 }}">
+                    <p class="flex-1 text-sm font-bold leading-snug">{{ session($type) }}</p>
+                    <button type="button" class="shrink-0 w-8 h-8 -mr-1 -mt-1 rounded-full bg-white/20 text-lg leading-none" aria-label="Cerrar"
+                            onclick="this.closest('.flash-toast').remove()">&times;</button>
+                </div>
+            @endif
+        @endforeach
 
         {{-- CONTENT --}}
         <div class="flex-1 overflow-y-auto p-4 md:p-10 bg-gray-50/30 pb-32 md:pb-10 relative">
@@ -303,44 +328,60 @@
     updateClock();
 
     // =========================================================
-    // SESSION EXPIRATION HANDLER
-    // Intercepta errores 419 (CSRF) y 401 en formularios/fetch
+    // SESIÓN: mantenerla viva mientras la app está abierta y, si ya
+    // se venció (p. ej. el celular estuvo en el bolsillo), avisar ANTES
+    // de que el conductor llene un formulario y lo pierda.
     // =========================================================
-    document.addEventListener('submit', function(e) {
-        const form = e.target;
-        if (!form || form.tagName !== 'FORM') return;
+    (function () {
+        const url = @json(route('keep-alive'));
 
-        // Override fetch para interceptar respuestas
-        const originalFetch = window.fetch;
-        window.fetch = function(...args) {
-            return originalFetch.apply(this, args).then(function(response) {
-                if (response.status === 419 || response.status === 401) {
-                    showSessionExpired();
-                }
-                return response;
-            });
-        };
+        function ping() {
+            fetch(url, { credentials: 'same-origin', redirect: 'manual', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) {
+                    // Sin sesión el servidor redirige al login → opaqueredirect / 401 / 419
+                    if (r.type === 'opaqueredirect' || r.status === 401 || r.status === 419) showSessionExpired();
+                })
+                .catch(function () { /* sin conexión: se reintenta en el próximo ciclo */ });
+        }
+
+        setInterval(ping, 5 * 60 * 1000);
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') ping();
+        });
+    })();
+
+    // =========================================================
+    // ANTI DOBLE TOQUE: al enviar un formulario se deshabilita su botón.
+    // (Los forms con data-confirm se envían después de confirmar.)
+    // =========================================================
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (e.defaultPrevented || !form || form.tagName !== 'FORM') return;
+
+        if (form.dataset.submitting) { e.preventDefault(); return; }
+        form.dataset.submitting = '1';
+
+        const buttons = form.querySelectorAll('button[type=submit], button:not([type])');
+        buttons.forEach(function (b) { b.setAttribute('data-submitting', '1'); });
+
+        // Por si la respuesta no navega (descargas, error de red): liberar a los 10 s
+        setTimeout(function () {
+            delete form.dataset.submitting;
+            buttons.forEach(function (b) { b.removeAttribute('data-submitting'); });
+        }, 10000);
     });
 
-    // Interceptar errores en XMLHttpRequest (axios, jquery, etc)
-    (function() {
-        const origOpen = XMLHttpRequest.prototype.open;
-        const origSend = XMLHttpRequest.prototype.send;
+    // Al volver con "atrás", el navegador restaura la página: liberar botones
+    window.addEventListener('pageshow', function () {
+        document.querySelectorAll('form[data-submitting]').forEach(function (f) { delete f.dataset.submitting; });
+        document.querySelectorAll('button[data-submitting]').forEach(function (b) { b.removeAttribute('data-submitting'); });
+    });
 
-        XMLHttpRequest.prototype.open = function(method, url) {
-            this._url = url;
-            return origOpen.apply(this, arguments);
-        };
-
-        XMLHttpRequest.prototype.send = function() {
-            this.addEventListener('load', function() {
-                if (this.status === 419 || this.status === 401) {
-                    showSessionExpired();
-                }
-            });
-            return origSend.apply(this, arguments);
-        };
-    })();
+    // Avisos en celular: el de éxito se oculta solo
+    document.querySelectorAll('.flash-toast[data-autohide]').forEach(function (el) {
+        const ms = parseInt(el.dataset.autohide, 10);
+        if (ms > 0) setTimeout(function () { el.remove(); }, ms);
+    });
 
     function showSessionExpired() {
         // Evitar multiples alertas
@@ -358,9 +399,9 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                     </svg>
                 </div>
-                <h3 class="text-xl font-black text-gray-900 uppercase italic tracking-tighter mb-2">Sesion Expirada</h3>
-                <p class="text-sm text-gray-500 mb-6">Tu sesion ha expirado por inactividad. Inicia sesion nuevamente.</p>
-                <a href="/login" class="inline-block w-full bg-gray-900 text-white py-4 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-black transition-all">
+                <h3 class="text-xl font-black text-gray-900 uppercase italic tracking-tighter mb-2">Sesión expirada</h3>
+                <p class="text-sm text-gray-500 mb-6">Tu sesión se venció por inactividad. Inicia sesión otra vez para continuar.</p>
+                <a href="${@json(route('login'))}" class="inline-block w-full bg-gray-900 text-white py-4 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-black transition-all">
                     Ir al Login
                 </a>
             </div>
