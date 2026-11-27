@@ -26,9 +26,14 @@ final class Vehicle extends Model
     /** Placas de Colombia: carro ABC123, moto ABC12D, otras 5 a 7 caracteres. */
     public const PLATE_PATTERN = '/^[A-Z0-9]{5,7}$/';
 
+    /** Tipos de vehículo: valor guardado → texto en pantalla. */
+    public const TYPES = ['carro' => 'Carro', 'moto' => 'Moto'];
+
     protected $table = 'vehicles';
 
-    protected $fillable = ['plate', 'description', 'initial_odometer', 'is_active', 'created_by'];
+    protected $fillable = ['plate', 'type', 'description', 'initial_odometer', 'is_active', 'created_by'];
+
+    protected $attributes = ['type' => 'carro'];
 
     protected $casts = [
         'is_active'        => 'boolean',
@@ -56,9 +61,14 @@ final class Vehicle extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    /** "NOL000 · Carro de la empresa" */
+    public function typeLabel(): string
+    {
+        return self::TYPES[$this->type] ?? self::TYPES['carro'];
+    }
+
+    /** "NOL000 · Carro · Carro de la empresa" o "XYZ12D · Moto" */
     public function label(): string
     {
-        return $this->description ? "{$this->plate} · {$this->description}" : $this->plate;
+        return implode(' · ', array_filter([$this->plate, $this->typeLabel(), $this->description]));
     }
 }

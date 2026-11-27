@@ -22,6 +22,8 @@
             @csrf
             <input type="hidden" name="return_modal" id="av_return_modal" value="{{ old('return_modal', 'modal-start-trip') }}">
 
+            @include('modules.logistics.vehicles._type-picker', ['prefix' => 'av_'])
+
             <div>
                 <label for="av_plate" class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Placa</label>
                 <input type="text" name="plate" id="av_plate" value="{{ old('plate') }}" required maxlength="10"
