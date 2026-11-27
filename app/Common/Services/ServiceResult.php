@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Common\Services;
 
+use App\Common\Enums\ErrorCode;
+
 /**
  * Resultado de operaciones en la capa de servicios.
  *
@@ -50,7 +52,7 @@ final class ServiceResult
      */
     public static function fail(
         string $message,
-        int $errorCode = 1000
+        int $errorCode = ErrorCode::GENERAL_ERROR->value
     ): self {
         return new self(
             success: false,
@@ -78,18 +80,5 @@ final class ServiceResult
     public function isFailure(): bool
     {
         return !$this->success;
-    }
-
-    /**
-     * Transformar a array.
-     */
-    public function toArray(): array
-    {
-        return [
-            'success' => $this->success,
-            'data' => $this->data,
-            'message' => $this->message,
-            'errorCode' => $this->errorCode,
-        ];
     }
 }
