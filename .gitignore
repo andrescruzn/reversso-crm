@@ -22,3 +22,6 @@ public/build
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Script de limpieza de caché por web: NO volver a subir (usar php artisan optimize:clear por SSH)
+/public/artisan-clear.php

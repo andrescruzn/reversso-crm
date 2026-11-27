@@ -28,21 +28,4 @@ class AuthService
 
         return ServiceResult::ok($user);
     }
-
-    /**
-     * Registro con asignación de rol automática.
-     */
-    public function register(array $data): ServiceResult
-    {
-        $user = User::create([
-            'name'      => $data['name'],
-            'email'     => $data['email'],
-            'password'  => $data['password'],
-            'is_active' => true,
-        ]);
-
-        Auth::login($user);
-
-        return ServiceResult::ok($user, 'Registro exitoso.');
-    }
 }

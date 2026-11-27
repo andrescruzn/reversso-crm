@@ -103,10 +103,12 @@ class UserController extends Controller
                 ->route('users.index')
                 ->with('success', 'Usuario registrado correctamente.');
         } catch (\Exception $e) {
+            report($e);
+
             return redirect()
                 ->back()
                 ->withInput()
-                ->with('error', 'Fallo en el registro: ' . $e->getMessage());
+                ->with('error', 'No se pudo registrar el usuario. Intenta de nuevo.');
         }
     }
 
@@ -159,10 +161,12 @@ class UserController extends Controller
                 ->route('users.index')
                 ->with('success', "Usuario {$editUser->name} actualizado.");
         } catch (\Exception $e) {
+            report($e);
+
             return redirect()
                 ->back()
                 ->withInput()
-                ->with('error', 'Error al actualizar: ' . $e->getMessage());
+                ->with('error', 'No se pudo actualizar el usuario. Intenta de nuevo.');
         }
     }
 
@@ -179,6 +183,17 @@ class UserController extends Controller
         }
 
         $editUser->update(['is_active' => !$editUser->is_active]);
+
+        // Si se desactiva: invalidar "recordarme" y cerrar sus sesiones abiertas
+        if (!$editUser->is_active) {
+            $editUser->forceFill(['remember_token' => \Illuminate\Support\Str::random(60)])->save();
+
+            if (config('session.driver') === 'database') {
+                \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
+                    ->where('user_id', $editUser->id)
+                    ->delete();
+            }
+        }
 
         $status = $editUser->is_active ? 'activado' : 'desactivado';
 
