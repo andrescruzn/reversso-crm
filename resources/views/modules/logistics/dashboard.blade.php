@@ -24,6 +24,7 @@
 @include('modules.logistics.conductor._modal-manual')
 @include('modules.logistics.conductor._modal-edit')
 @include('modules.logistics.conductor._modal-obs')
+@include('modules.logistics.conductor._modal-add-vehicle')
 
 @include('modules.logistics.conductor._scripts')
 

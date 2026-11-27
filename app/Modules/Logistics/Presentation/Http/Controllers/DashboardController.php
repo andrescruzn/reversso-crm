@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Logistics\Presentation\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Logistics\Fleet\Application\Services\VehicleOdometerService;
+use App\Modules\Logistics\Fleet\Infrastructure\Models\Vehicle;
 use App\Modules\Logistics\Overtime\Application\Services\OvertimeCalculatorService;
 use App\Modules\Logistics\TimeTracking\Domain\Contracts\TimeTrackingRepositoryInterface;
 use App\Modules\Logistics\TimeTracking\Infrastructure\Models\TimeTracking;
@@ -18,7 +20,8 @@ class DashboardController extends Controller
 {
     public function __construct(
         private readonly OvertimeCalculatorService $overtimeService,
-        private readonly TimeTrackingRepositoryInterface $trackingRepository
+        private readonly TimeTrackingRepositoryInterface $trackingRepository,
+        private readonly VehicleOdometerService $odometer
     ) {}
 
     public function index(): View
@@ -78,13 +81,17 @@ class DashboardController extends Controller
             ->sort()
             ->values();
 
-        // Placas previas para autocompletado
-        $plates = TimeTracking::where('user_id', (int) $user->id)
-            ->whereNotNull('vehicle_plate')
-            ->distinct()
-            ->pluck('vehicle_plate')
-            ->sort()
-            ->values();
+        // Vehículos activos del catálogo, con su último km para sugerirlo
+        // en "Iniciar viaje" y avisar si el que escriben no cuadra.
+        $vehicles = Vehicle::active()->orderBy('plate')->get();
+        $readings = $this->odometer->lastReadings($vehicles->pluck('plate')->all());
+
+        $vehicleOptions = $vehicles->map(fn (Vehicle $v) => [
+            'plate'   => $v->plate,
+            'label'   => $v->label(),
+            'last_km' => $readings[$v->plate]['km'] ?? null,
+            'last_at' => isset($readings[$v->plate]) ? $readings[$v->plate]['at']->format('d/m/Y') : null,
+        ])->values();
 
         return view('modules.logistics.dashboard', [
             'user'             => $user,
@@ -94,7 +101,7 @@ class DashboardController extends Controller
             'activeAttendance' => $this->getActiveAttendance(), // <- para bloquear "Iniciar viaje" si no hay jornada
             'metrics'          => $metrics,
             'locations'        => $locations,
-            'plates'           => $plates,
+            'vehicleOptions'   => $vehicleOptions,
         ]);
     }
 

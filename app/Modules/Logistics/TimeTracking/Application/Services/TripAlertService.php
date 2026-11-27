@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Logistics\TimeTracking\Application\Services;
 
 use App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance;
+use App\Modules\Logistics\Fleet\Application\Services\VehicleOdometerService;
 use App\Modules\Logistics\TimeTracking\Infrastructure\Models\TimeTracking;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -17,6 +18,8 @@ final class TripAlertService
 {
     /** Margen para no alertar por diferencias de reloj de pocos minutos. */
     private const TOLERANCE_MINUTES = 15;
+
+    public function __construct(private readonly VehicleOdometerService $odometer) {}
 
     public const LABELS = [
         'no_attendance'  => 'Sin jornada',
@@ -76,13 +79,7 @@ final class TripAlertService
 
         // 3) Continuidad del odómetro por placa
         if ($trip->vehicle_plate && $trip->start_odometer !== null) {
-            $previous = TimeTracking::where('vehicle_plate', $trip->vehicle_plate)
-                ->where('id', '!=', $trip->id)
-                ->whereNotNull('end_time')
-                ->whereNotNull('end_odometer')
-                ->where('end_time', '<=', $start)
-                ->orderByDesc('end_time')
-                ->first();
+            $previous = $this->odometer->previousTrip($trip->vehicle_plate, $start, $trip->id);
 
             if ($previous && (int) $previous->end_odometer > (int) $trip->start_odometer) {
                 $alerts[] = $this->alert('odometer', sprintf(

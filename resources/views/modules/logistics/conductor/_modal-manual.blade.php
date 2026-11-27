@@ -24,21 +24,7 @@
         <form action="{{ route('logistics.manual-trip') }}" method="POST" class="space-y-5" autocomplete="off">
             @csrf
 
-            <div>
-                <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Vehículo (Placa)</label>
-                <div class="relative combobox-wrapper">
-                    <input
-                        type="text"
-                        name="vehicle_plate"
-                        id="mt_vehicle_plate"
-                        value="{{ old('vehicle_plate') }}"
-                        required
-                        autocomplete="off"
-                        class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-reversso outline-none uppercase"
-                        placeholder="ABC-123"
-                    >
-                </div>
-            </div>
+            @include('modules.logistics.conductor._vehicle-select', ['prefix' => 'mt_', 'autofill' => false, 'returnModal' => 'modal-manual-trip'])
 
             <div>
                 <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Fecha y hora de inicio</label>
@@ -100,6 +86,8 @@
                     <input
                         type="number"
                         name="start_odometer"
+                        id="mt_start_odometer"
+                        inputmode="numeric"
                         value="{{ old('start_odometer') }}"
                         required
                         min="0"
@@ -148,6 +136,8 @@
                     placeholder="Opcional: novedades del viaje..."
                 >{{ old('observations') }}</textarea>
             </div>
+
+            @include('modules.logistics.conductor._odometer-confirm', ['bag' => 'manualTrip', 'prefix' => 'mt_'])
 
             <button type="submit" class="w-full bg-gray-900 hover:bg-black text-white font-black py-5 rounded-2xl uppercase text-xs tracking-widest shadow-xl transition-all">
                 Registrar Viaje

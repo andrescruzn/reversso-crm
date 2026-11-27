@@ -1,6 +1,6 @@
 # Catálogo de vehículos y kilometraje sugerido
 
-- **Estado:** Borrador
+- **Estado:** Hecha (2026-11-27)
 - **Fecha:** 2026-11-27
 - **Pedido por:** Administración (mejora B1)
 - **Rama:** `feature/catalogo-vehiculos`
@@ -11,9 +11,9 @@ La placa se escribe a mano. El campo sugiere las placas que el conductor ya usó
 
 | Placa escrita | Viajes | Qué pasó |
 |---|---|---|
-| `NOL000` | 312 | La placa real (a confirmar) |
+| `NOL000` | 312 | La placa real del carro de la empresa (confirmado) |
 | `NOL` | 3 | Viajes #188, #220 y #306: la placa quedó incompleta |
-| `NNY042` | 1 | Viaje #24: su km (27.276) sigue la secuencia de `NOL000`, así que probablemente fue un error de escritura |
+| `NNY042` | 1 | Viaje #24: vehículo particular real (confirmado), **no** es error |
 | — | — | Viaje #320: escribió 36.636 km cuando el carro estaba en 39.636 |
 
 Con la placa mal escrita, la alerta "Km no cuadra" no compara contra los viajes reales del carro. El administrador tampoco puede ver el historial de un vehículo.
@@ -58,15 +58,33 @@ El conductor **elige** el vehículo de una lista que mantiene el administrador. 
   - una pantalla nueva "Vehículos" para el admin, con su enlace en el menú
 - **Despliegue:** `migrate --force`, el comando de catálogo inicial y `npm run build:css`.
 
-## Preguntas abiertas
+## Decisiones (2026-11-27, ajustadas por el usuario)
 
-1. ¿`NOL000` es la placa real del carro, o es un valor de prueba? Si la real es otra, ¿cuál es?
-2. ¿Los viajes con `NNY042` (#24) y `NOL` (#188, #220, #306) fueron en ese mismo carro?
-3. ¿Hay otros vehículos que se vayan a usar pronto?
-4. Un km inicial **menor** al último del carro, ¿se permite con confirmación, como está escrito, o se bloquea siempre?
+Estas decisiones **reemplazan** las reglas 1, 2 y 7 de arriba:
+
+1. **El catálogo arranca solo con `NOL000`**, el carro de la empresa. Se registra con su último km como referencia.
+2. **Los viajes ya registrados no se tocan.** `NOL` y `NNY042` (este último es un vehículo particular) se quedan como estaban. Al editar un viaje viejo se acepta su placa aunque no esté en el catálogo.
+3. **Si el carro no está en la lista**, el conductor lo agrega desde el mismo formulario del viaje con placa, km actual y una descripción opcional. Vuelve al viaje con el carro ya elegido y el km lleno. El admin también puede agregar, editar la descripción y activar o desactivar.
+4. **Km inicial menor en más de 500 km** a la última lectura: se pide "Confirmo el kilometraje", no se bloquea. La última lectura es la **más reciente** entre el último viaje y el registro del carro.
+5. **Pantalla de vehículos del admin**, por carro:
+   - último km, con fecha y quién lo registró
+   - km y viajes del mes
+   - total de viajes
+   - quién lo agregó
 
 ## Cierre
 
-- Archivos tocados:
-- Tests:
-- Verificado en:
+- **Archivos:**
+  - `database/migrations/2026_11_28_000000_create_vehicles_table.php`
+  - `Fleet/Infrastructure/Models/Vehicle.php`
+  - `Fleet/Application/Services/VehicleOdometerService.php`
+  - `VehicleController`, `TimeTrackingController` (placa del catálogo + salto de km), `DashboardController`
+  - `TripAlertService` (usa el mismo servicio de km)
+  - Vistas: `conductor/_vehicle-select`, `_odometer-confirm`, `_modal-add-vehicle`, los 3 modales de viaje, `vehicles/index` y el menú
+- **Tests:** `tests/Feature/VehicleTest.php` (15). Suite completa: 133 pasan.
+- **Verificado en Chrome local**, en celular y escritorio:
+  - agregar un vehículo desde "Iniciar viaje"
+  - km sugerido
+  - aviso y casilla de confirmación con 1.200 contra 52.340
+  - iniciar y cerrar un viaje
+  - pantalla de vehículos del admin

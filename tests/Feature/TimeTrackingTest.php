@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\Users\Infrastructure\Models\Role;
 use App\Modules\Users\Infrastructure\Models\User;
 use App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance;
+use App\Modules\Logistics\Fleet\Infrastructure\Models\Vehicle;
 use App\Modules\Logistics\TimeTracking\Infrastructure\Models\TimeTracking;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -18,6 +19,11 @@ class TimeTrackingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Placas usadas por estas pruebas, en el catálogo de vehículos
+        foreach (['ABC123', 'XYZ789'] as $plate) {
+            Vehicle::create(['plate' => $plate, 'initial_odometer' => 0]);
+        }
 
         Role::create(['name' => 'admin', 'display_name' => 'Administrador', 'description' => 'Admin']);
         $conductorRole = Role::create(['name' => 'conductor', 'display_name' => 'Conductor', 'description' => 'Driver']);

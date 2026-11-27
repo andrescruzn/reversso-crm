@@ -28,6 +28,11 @@
             return;
         }
 
+        if (openModal === 'modal-add-vehicle') {
+            openAddVehicleModal(@json(old('return_modal', 'modal-start-trip')));
+            return;
+        }
+
         if (openModal === 'modal-manual-trip') {
             const el = document.getElementById('modal-manual-trip');
             if (el) el.classList.remove('hidden');
@@ -55,12 +60,16 @@
 
     function fillEditTripModal(t) {
         document.getElementById('form-edit-trip').action = TRIP_UPDATE_URL.replace('__ID__', t.id);
+        // La placa de un viaje viejo puede no estar en el catálogo: se agrega como opción
+        ensureVehicleOption(document.getElementById('et_vehicle_plate'), t.vehicle_plate);
+
         ['vehicle_plate', 'origin', 'destination', 'start_time', 'end_time', 'start_odometer', 'end_odometer', 'observations']
             .forEach(function (f) {
                 const el = document.getElementById('et_' + f);
                 if (el) el.value = (t[f] === null || t[f] === undefined) ? '' : t[f];
             });
         document.getElementById('et_is_holiday').checked = !!t.is_holiday;
+        updateVehicleHint(document.getElementById('et_vehicle_plate'));
         document.getElementById('modal-edit-trip').classList.remove('hidden');
     }
 
@@ -213,16 +222,66 @@
         });
     }
 
+    // ==================================================================
+    // Vehículos (catálogo): último km, sugerencia y "Agregar vehículo"
+    // ==================================================================
+    function ensureVehicleOption(select, plate) {
+        if (!select || !plate) return;
+        if (![...select.options].some(o => o.value === plate)) {
+            const opt = new Option(plate + ' (fuera de la lista)', plate);
+            select.add(opt);
+        }
+    }
+
+    function updateVehicleHint(select, autofill) {
+        if (!select) return;
+        const opt = select.selectedOptions[0];
+        const hint = document.getElementById(select.dataset.hintTarget);
+        const km = opt && opt.dataset.km ? Number(opt.dataset.km) : null;
+
+        if (hint) {
+            hint.textContent = km !== null
+                ? 'Último km registrado: ' + km.toLocaleString('es-CO') + (opt.dataset.at ? ' (' + opt.dataset.at + ')' : '')
+                : '';
+            hint.classList.toggle('hidden', km === null);
+        }
+
+        // Sugerir el km inicial solo si el conductor no ha escrito uno
+        const kmInput = document.getElementById(select.dataset.kmTarget);
+        if (autofill && kmInput && km !== null && (kmInput.value === '' || kmInput.dataset.autofilled === '1')) {
+            kmInput.value = km;
+            kmInput.dataset.autofilled = '1';
+        }
+    }
+
+    document.querySelectorAll('[data-vehicle-select]').forEach(function (select) {
+        const autofill = select.dataset.autofill === '1';
+        select.addEventListener('change', () => updateVehicleHint(select, autofill));
+        const kmInput = document.getElementById(select.dataset.kmTarget);
+        if (kmInput) kmInput.addEventListener('input', () => { kmInput.dataset.autofilled = '0'; });
+        if (select.value) updateVehicleHint(select, autofill);
+    });
+
+    function openAddVehicleModal(returnModal) {
+        document.getElementById('av_return_modal').value = returnModal || 'modal-start-trip';
+        if (returnModal) document.getElementById(returnModal)?.classList.add('hidden');
+        document.getElementById('modal-add-vehicle').classList.remove('hidden');
+        setTimeout(() => document.getElementById('av_plate')?.focus(), 50);
+    }
+
+    function closeAddVehicleModal() {
+        document.getElementById('modal-add-vehicle').classList.add('hidden');
+        const back = document.getElementById('av_return_modal').value;
+        if (back) document.getElementById(back)?.classList.remove('hidden');
+    }
+
     // Inicializar comboboxes (modal inicio viaje)
-    initCombobox('vehicle_plate', @json($plates));
     initCombobox('origin', @json($locations));
     initCombobox('destination', @json($locations));
 
     // Inicializar comboboxes (modal viaje manual)
-    initCombobox('mt_vehicle_plate', @json($plates));
     initCombobox('mt_origin', @json($locations));
     initCombobox('mt_destination', @json($locations));
-    initCombobox('et_vehicle_plate', @json($plates));
     initCombobox('et_origin', @json($locations));
     initCombobox('et_destination', @json($locations));
 </script>

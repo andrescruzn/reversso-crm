@@ -9,14 +9,17 @@ use App\Http\Controllers\Controller;
 use App\Modules\Logistics\TimeTracking\Application\Actions\StartTrackingAction;
 use App\Modules\Logistics\TimeTracking\Application\Actions\EndTrackingAction;
 use App\Modules\Logistics\TimeTracking\Infrastructure\Models\TimeTracking;
-use App\Common\Services\ServiceResult;
+use App\Modules\Logistics\Fleet\Application\Services\VehicleOdometerService;
+use App\Modules\Logistics\Fleet\Infrastructure\Models\Vehicle;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\View\View;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator as ValidatorInstance;
 
 /**
  * TimeTrackingController
@@ -31,7 +34,8 @@ class TimeTrackingController extends Controller
 {
     public function __construct(
         private readonly StartTrackingAction $startAction,
-        private readonly EndTrackingAction $endAction
+        private readonly EndTrackingAction $endAction,
+        private readonly VehicleOdometerService $odometer
     ) {}
 
     /**
@@ -64,23 +68,37 @@ class TimeTrackingController extends Controller
         // ================================================================
         // 2) VALIDACIÓN (en bag startTrip)
         // ================================================================
-        $validated = $request->validateWithBag('startTrip', [
-            'vehicle_plate'  => ['required', 'string', 'max:10'],
+        $this->normalizePlateInput($request);
+
+        $validator = Validator::make($request->all(), [
+            'vehicle_plate'  => $this->plateRules(),
             'origin'         => ['required', 'string', 'max:255'],
             'start_odometer' => ['required', 'numeric', 'min:0'],
         ], [
-            'vehicle_plate.required'  => 'La placa del vehículo es obligatoria.',
-            'vehicle_plate.max'       => 'La placa no puede exceder 10 caracteres.',
+            'vehicle_plate.required'  => 'Elige el vehículo.',
+            'vehicle_plate.in'        => self::PLATE_NOT_IN_CATALOG,
             'origin.required'         => 'El lugar de origen es obligatorio.',
             'start_odometer.required' => 'El odómetro inicial es obligatorio.',
             'start_odometer.numeric'  => 'El odómetro debe ser un número válido.',
             'start_odometer.min'      => 'El odómetro no puede ser negativo.',
         ]);
 
+        $this->checkOdometerJump($validator, $request, now());
+
+        if ($validator->fails()) {
+            return redirect()
+                ->back()
+                ->withInput()
+                ->with('open_modal', 'modal-start-trip')
+                ->withErrors($validator->errors(), 'startTrip');
+        }
+
+        $validated = $validator->validated();
+
         // ================================================================
         // 3) NORMALIZACIÓN
         // ================================================================
-        $vehiclePlate = strtoupper(trim((string) $validated['vehicle_plate']));
+        $vehiclePlate = (string) $validated['vehicle_plate'];
         $origin = trim((string) $validated['origin']);
         $startOdometer = (float) $validated['start_odometer'];
 
@@ -157,8 +175,10 @@ class TimeTrackingController extends Controller
      */
     public function manualTrip(Request $request): RedirectResponse
     {
+        $this->normalizePlateInput($request);
+
         $validator = Validator::make($request->all(), [
-            'vehicle_plate'  => ['required', 'string', 'max:10'],
+            'vehicle_plate'  => $this->plateRules(),
             'origin'         => ['required', 'string', 'max:255'],
             'destination'    => ['required', 'string', 'max:255'],
             'start_time'     => ['required', 'date', 'before_or_equal:now'],
@@ -168,7 +188,8 @@ class TimeTrackingController extends Controller
             'is_holiday'     => ['nullable', 'boolean'],
             'observations'   => ['nullable', 'string', 'max:1000'],
         ], [
-            'vehicle_plate.required'  => 'La placa del vehículo es obligatoria.',
+            'vehicle_plate.required'  => 'Elige el vehículo.',
+            'vehicle_plate.in'        => self::PLATE_NOT_IN_CATALOG,
             'origin.required'         => 'El punto de origen es obligatorio.',
             'destination.required'    => 'El destino es obligatorio.',
             'start_time.required'     => 'La fecha/hora de inicio es obligatoria.',
@@ -185,6 +206,8 @@ class TimeTrackingController extends Controller
             'end_odometer.gte'        => 'El odómetro final debe ser mayor o igual al inicial.',
         ]);
 
+        $this->checkOdometerJump($validator, $request, $this->parseOrNow($request->input('start_time')));
+
         if ($validator->fails()) {
             return redirect()
                 ->back()
@@ -197,7 +220,7 @@ class TimeTrackingController extends Controller
 
         $created = TimeTracking::create([
             'user_id'        => (int) Auth::id(),
-            'vehicle_plate'  => strtoupper(trim((string) $data['vehicle_plate'])),
+            'vehicle_plate'  => (string) $data['vehicle_plate'],
             'origin'         => trim((string) $data['origin']),
             'destination'    => trim((string) $data['destination']),
             'start_time'     => Carbon::parse($data['start_time']),
@@ -237,8 +260,10 @@ class TimeTrackingController extends Controller
             return redirect()->back()->with('error', 'Este viaje ya fue aprobado y no se puede editar. Pídele al administrador que lo desapruebe para corregirlo.');
         }
 
+        $this->normalizePlateInput($request);
+
         $validator = Validator::make($request->all(), [
-            'vehicle_plate'  => ['required', 'string', 'max:10'],
+            'vehicle_plate'  => $this->plateRules($trip->vehicle_plate),
             'origin'         => ['required', 'string', 'max:255'],
             'destination'    => ['required', 'string', 'max:255'],
             'start_time'     => ['required', 'date', 'before_or_equal:now'],
@@ -248,7 +273,8 @@ class TimeTrackingController extends Controller
             'is_holiday'     => ['nullable', 'boolean'],
             'observations'   => ['nullable', 'string', 'max:1000'],
         ], [
-            'vehicle_plate.required'   => 'La placa del vehículo es obligatoria.',
+            'vehicle_plate.required'   => 'Elige el vehículo.',
+            'vehicle_plate.in'         => self::PLATE_NOT_IN_CATALOG,
             'origin.required'          => 'El punto de origen es obligatorio.',
             'destination.required'     => 'El destino es obligatorio.',
             'start_time.required'      => 'La fecha/hora de inicio es obligatoria.',
@@ -265,6 +291,8 @@ class TimeTrackingController extends Controller
             'end_odometer.gte'         => 'El odómetro final debe ser mayor o igual al inicial.',
         ]);
 
+        $this->checkOdometerJump($validator, $request, $this->parseOrNow($request->input('start_time')), $trip->id);
+
         if ($validator->fails()) {
             return redirect()
                 ->back()
@@ -278,7 +306,7 @@ class TimeTrackingController extends Controller
         $before = Audit::snapshot($trip);
 
         $trip->update([
-            'vehicle_plate'  => strtoupper(trim((string) $data['vehicle_plate'])),
+            'vehicle_plate'  => (string) $data['vehicle_plate'],
             'origin'         => trim((string) $data['origin']),
             'destination'    => trim((string) $data['destination']),
             'start_time'     => Carbon::parse($data['start_time']),
@@ -326,5 +354,67 @@ class TimeTrackingController extends Controller
         $trip->delete();
 
         return redirect()->back()->with('success', 'Viaje eliminado correctamente.');
+    }
+
+    // ======================================================================
+    // Vehículo y kilometraje (spec 2026-11-27-catalogo-vehiculos)
+    // ======================================================================
+
+    private const PLATE_NOT_IN_CATALOG = 'Elige un vehículo de la lista. Si falta, pídele al administrador que lo agregue en "Vehículos".';
+
+    /** La placa llega como la escribió el navegador; se compara normalizada. */
+    private function normalizePlateInput(Request $request): void
+    {
+        if ($request->filled('vehicle_plate')) {
+            $request->merge(['vehicle_plate' => Vehicle::normalizePlate($request->input('vehicle_plate'))]);
+        }
+    }
+
+    /**
+     * Solo placas de vehículos activos. Al editar un viaje se acepta también
+     * su placa actual aunque ese vehículo se haya desactivado después.
+     */
+    private function plateRules(?string $keepPlate = null): array
+    {
+        $plates = Vehicle::active()->pluck('plate')->all();
+
+        if ($keepPlate) {
+            $plates[] = $keepPlate;
+        }
+
+        return ['required', 'string', Rule::in($plates)];
+    }
+
+    /**
+     * Km inicial muy por debajo del último del carro → error `odometer_jump`,
+     * salvo que el conductor marque "Confirmo el kilometraje".
+     */
+    private function checkOdometerJump(ValidatorInstance $validator, Request $request, CarbonInterface $at, ?int $excludeTripId = null): void
+    {
+        $validator->after(function (ValidatorInstance $v) use ($request, $at, $excludeTripId) {
+            if ($v->errors()->isNotEmpty() || $request->boolean('confirm_odometer')) {
+                return;
+            }
+
+            $message = $this->odometer->backwardsJumpMessage(
+                (string) $request->input('vehicle_plate'),
+                (int) $request->input('start_odometer'),
+                $at,
+                $excludeTripId
+            );
+
+            if ($message) {
+                $v->errors()->add('odometer_jump', $message);
+            }
+        });
+    }
+
+    private function parseOrNow(mixed $value): CarbonInterface
+    {
+        try {
+            return $value ? Carbon::parse((string) $value) : now();
+        } catch (\Throwable) {
+            return now();
+        }
     }
 }
