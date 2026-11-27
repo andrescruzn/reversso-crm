@@ -92,7 +92,7 @@ php artisan test
 
 ## Tareas programadas
 - `routes/console.php`: `backup:database` (03:00, 30 días en `storage/app/backups`) y `maintenance:prune` (03:30)
-- Requieren cron en hPanel: `/usr/bin/php .../reversso-crm/artisan schedule:run` cada minuto
+- **Sin cron (decisión del usuario 2026-11-27)**: los corre a mano cada lunes (`backup:database --keep=90`, `maintenance:prune`)
 
 ## Historial y caché
 - Todo cambio a jornadas/viajes se registra con `App\Common\Audit\Audit::record()` (tabla `audits`, con motivo en correcciones del admin)

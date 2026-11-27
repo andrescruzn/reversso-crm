@@ -63,18 +63,19 @@ No uses el CDN de Tailwind: la app se veía rota en redes WiFi lentas o filtrada
 
 `.env` de producción: `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, `SESSION_LIFETIME=720`, `LOG_STACK=daily`, `LOG_LEVEL=warning`.
 
-## Tareas programadas
+## Respaldos y limpieza (manual, cada lunes)
 
-Definidas en `routes/console.php`. Necesitan **un** cron en hPanel (Avanzado → Cron Jobs) que corra cada minuto:
+**No hay cron activo**: el respaldo y la limpieza se corren **a mano cada lunes** por SSH.
 
+```bash
+cd ~/domains/reversso.com.co/public_html/reversso-crm
+php artisan backup:database --keep=90   # respaldo en storage/app/backups, conserva ~12 semanas
+php artisan maintenance:prune           # borra caché vencido y sesiones viejas
 ```
-/usr/bin/php /home/u503639398/domains/reversso.com.co/public_html/reversso-crm/artisan schedule:run
-```
 
-| Hora  | Comando              | Qué hace                                                        |
-|-------|----------------------|-----------------------------------------------------------------|
-| 03:00 | `backup:database`    | Respaldo de la base de datos en `storage/app/backups` (30 días) |
-| 03:30 | `maintenance:prune`  | Borra caché vencido y sesiones viejas                           |
+Si en el futuro se quiere automatizar, `routes/console.php` ya tiene los horarios. Basta con **un** cron en hPanel (Avanzado → Cron Jobs) con `* * * * *`:
+`/usr/bin/php /home/u503639398/domains/reversso.com.co/public_html/reversso-crm/artisan schedule:run`.
+**No** pongas los comandos de respaldo directos con `* * * * *`: correrían cada minuto.
 
 **Restaurar un respaldo:**
 
