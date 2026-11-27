@@ -12,6 +12,11 @@ module.exports = {
     theme: {
         extend: {
             colors: {
+                // Color de marca como color de Tailwind: así existen sus variantes
+                // (focus:ring-reversso, hover:text-reversso, peer-checked:border-reversso…).
+                // Antes solo había .bg-/.text-/.border-reversso escritas a mano en el
+                // layout, y esas variantes no se generaban.
+                reversso: '#E8960C',
                 orange: {
                     50:  '#fef6e8',
                     100: '#fde9c4',

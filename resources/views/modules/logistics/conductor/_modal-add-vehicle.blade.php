@@ -22,7 +22,9 @@
             @csrf
             <input type="hidden" name="return_modal" id="av_return_modal" value="{{ old('return_modal', 'modal-start-trip') }}">
 
-            @include('modules.logistics.vehicles._type-picker', ['prefix' => 'av_'])
+            @include('modules.logistics.vehicles._segmented-picker', ['name' => 'type', 'legend' => 'Tipo', 'options' => \App\Modules\Logistics\Fleet\Infrastructure\Models\Vehicle::TYPES, 'prefix' => 'av_', 'selected' => 'carro', 'icons' => true])
+
+            @include('modules.logistics.vehicles._segmented-picker', ['name' => 'ownership', 'legend' => 'De quién es', 'options' => \App\Modules\Logistics\Fleet\Infrastructure\Models\Vehicle::OWNERSHIPS, 'prefix' => 'av_', 'selected' => 'empresa'])
 
             <div>
                 <label for="av_plate" class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Placa</label>
@@ -42,7 +44,7 @@
                 <label for="av_description" class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Descripción (opcional)</label>
                 <input type="text" name="description" id="av_description" value="{{ old('description') }}" maxlength="100"
                        class="w-full bg-gray-50 border-none rounded-2xl p-4 text-base font-bold focus:ring-2 focus:ring-reversso outline-none"
-                       placeholder="Ej. Duster blanca">
+                       placeholder="Ej. Duster blanca, moto de Juan">
             </div>
 
             <div class="flex gap-3">

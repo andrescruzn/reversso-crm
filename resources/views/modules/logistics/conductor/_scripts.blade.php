@@ -60,16 +60,16 @@
 
     function fillEditTripModal(t) {
         document.getElementById('form-edit-trip').action = TRIP_UPDATE_URL.replace('__ID__', t.id);
-        // La placa de un viaje viejo puede no estar en el catálogo: se agrega como opción
-        ensureVehicleOption(document.getElementById('et_vehicle_plate'), t.vehicle_plate);
+        // La placa de un viaje viejo puede no estar en el catálogo: se agrega su tarjeta
+        selectVehicle(document.getElementById('et_vehicle_plate'), t.vehicle_plate);
 
-        ['vehicle_plate', 'origin', 'destination', 'start_time', 'end_time', 'start_odometer', 'end_odometer', 'observations']
+        ['origin', 'destination', 'start_time', 'end_time', 'start_odometer', 'end_odometer', 'observations']
             .forEach(function (f) {
                 const el = document.getElementById('et_' + f);
                 if (el) el.value = (t[f] === null || t[f] === undefined) ? '' : t[f];
             });
         document.getElementById('et_is_holiday').checked = !!t.is_holiday;
-        updateVehicleHint(document.getElementById('et_vehicle_plate'));
+        updateVehicleHint(document.getElementById('et_vehicle_plate'), false);
         document.getElementById('modal-edit-trip').classList.remove('hidden');
     }
 
@@ -225,41 +225,51 @@
     // ==================================================================
     // Vehículos (catálogo): último km, sugerencia y "Agregar vehículo"
     // ==================================================================
-    function ensureVehicleOption(select, plate) {
-        if (!select || !plate) return;
-        if (![...select.options].some(o => o.value === plate)) {
-            const opt = new Option(plate + ' (fuera de la lista)', plate);
-            select.add(opt);
+    /** Marca la tarjeta de esa placa; si no existe (viaje viejo fuera del catálogo), la crea. */
+    function selectVehicle(picker, plate) {
+        if (!picker) return;
+        picker.querySelectorAll('input[name="vehicle_plate"]').forEach(r => { r.checked = false; });
+        if (!plate) return;
+
+        const prefix = picker.dataset.prefix || '';
+        let radio = document.getElementById(prefix + 'vp_' + plate);
+        if (!radio) {
+            const tpl = document.getElementById('vehicle-card-template');
+            const html = tpl.innerHTML.replaceAll('__PLATE__', plate).replaceAll('__PREFIX__', prefix);
+            picker.querySelector('[data-vehicle-options]').insertAdjacentHTML('beforeend', html);
+            radio = document.getElementById(prefix + 'vp_' + plate);
         }
+        radio.checked = true;
     }
 
-    function updateVehicleHint(select, autofill) {
-        if (!select) return;
-        const opt = select.selectedOptions[0];
-        const hint = document.getElementById(select.dataset.hintTarget);
-        const km = opt && opt.dataset.km ? Number(opt.dataset.km) : null;
+    /** Pista "Último km registrado" y, si corresponde, sugerir el km inicial. */
+    function updateVehicleHint(picker, autofill) {
+        if (!picker) return;
+        const radio = picker.querySelector('input[name="vehicle_plate"]:checked');
+        const hint = document.getElementById(picker.dataset.hintTarget);
+        const km = radio && radio.dataset.km ? Number(radio.dataset.km) : null;
 
         if (hint) {
             hint.textContent = km !== null
-                ? 'Último km registrado: ' + km.toLocaleString('es-CO') + (opt.dataset.at ? ' (' + opt.dataset.at + ')' : '')
+                ? 'Último km registrado: ' + km.toLocaleString('es-CO') + (radio.dataset.at ? ' (' + radio.dataset.at + ')' : '')
                 : '';
             hint.classList.toggle('hidden', km === null);
         }
 
         // Sugerir el km inicial solo si el conductor no ha escrito uno
-        const kmInput = document.getElementById(select.dataset.kmTarget);
+        const kmInput = document.getElementById(picker.dataset.kmTarget);
         if (autofill && kmInput && km !== null && (kmInput.value === '' || kmInput.dataset.autofilled === '1')) {
             kmInput.value = km;
             kmInput.dataset.autofilled = '1';
         }
     }
 
-    document.querySelectorAll('[data-vehicle-select]').forEach(function (select) {
-        const autofill = select.dataset.autofill === '1';
-        select.addEventListener('change', () => updateVehicleHint(select, autofill));
-        const kmInput = document.getElementById(select.dataset.kmTarget);
+    document.querySelectorAll('[data-vehicle-picker]').forEach(function (picker) {
+        const autofill = picker.dataset.autofill === '1';
+        picker.addEventListener('change', () => updateVehicleHint(picker, autofill));
+        const kmInput = document.getElementById(picker.dataset.kmTarget);
         if (kmInput) kmInput.addEventListener('input', () => { kmInput.dataset.autofilled = '0'; });
-        if (select.value) updateVehicleHint(select, autofill);
+        if (picker.querySelector('input[name="vehicle_plate"]:checked')) updateVehicleHint(picker, autofill);
     });
 
     function openAddVehicleModal(returnModal) {

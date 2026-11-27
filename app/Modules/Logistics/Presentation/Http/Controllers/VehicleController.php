@@ -52,6 +52,7 @@ final class VehicleController extends Controller
         $validator = Validator::make($request->all(), [
             'plate'            => ['required', 'regex:' . Vehicle::PLATE_PATTERN, Rule::unique('vehicles', 'plate')],
             'type'             => ['required', Rule::in(array_keys(Vehicle::TYPES))],
+            'ownership'        => ['required', Rule::in(array_keys(Vehicle::OWNERSHIPS))],
             'initial_odometer' => ['required', 'integer', 'min:0', 'max:9999999'],
             'description'      => ['nullable', 'string', 'max:100'],
         ], [
@@ -60,6 +61,8 @@ final class VehicleController extends Controller
             'plate.unique'              => 'Ese vehículo ya está registrado. Búscalo en la lista (si no aparece, está desactivado: avisa al administrador).',
             'type.required'             => 'Elige si es carro o moto.',
             'type.in'                   => 'Elige si es carro o moto.',
+            'ownership.required'        => 'Elige si es de la empresa o particular.',
+            'ownership.in'              => 'Elige si es de la empresa o particular.',
             'initial_odometer.required' => 'Escribe el kilometraje actual del vehículo.',
             'initial_odometer.integer'  => 'El kilometraje debe ser un número entero.',
             'initial_odometer.min'      => 'El kilometraje no puede ser negativo.',
@@ -78,6 +81,7 @@ final class VehicleController extends Controller
         $vehicle = Vehicle::create([
             'plate'            => $data['plate'],
             'type'             => $data['type'],
+            'ownership'        => $data['ownership'],
             'description'      => $data['description'] ?? null,
             'initial_odometer' => (int) $data['initial_odometer'],
             'is_active'        => true,
@@ -97,17 +101,22 @@ final class VehicleController extends Controller
         return redirect()->back()->with('success', $message);
     }
 
-    /** Admin: cambiar el tipo y la descripción. */
+    /** Admin: cambiar el tipo, la propiedad y la descripción. */
     public function update(Request $request, int $id): RedirectResponse
     {
         $vehicle = Vehicle::findOrFail($id);
 
         $data = $request->validate([
             'type'        => ['required', Rule::in(array_keys(Vehicle::TYPES))],
+            'ownership'   => ['required', Rule::in(array_keys(Vehicle::OWNERSHIPS))],
             'description' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $vehicle->update(['type' => $data['type'], 'description' => $data['description'] ?? null]);
+        $vehicle->update([
+            'type'        => $data['type'],
+            'ownership'   => $data['ownership'],
+            'description' => $data['description'] ?? null,
+        ]);
 
         return redirect()->route('vehicles.index')->with('success', "Vehículo {$vehicle->plate} actualizado.");
     }

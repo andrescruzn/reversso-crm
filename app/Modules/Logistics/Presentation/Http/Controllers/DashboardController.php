@@ -89,8 +89,13 @@ class DashboardController extends Controller
         $readings = $this->odometer->lastReadings($vehicles->pluck('plate')->all());
 
         $vehicleOptions = $vehicles->map(fn (Vehicle $v) => [
-            'plate'   => $v->plate,
-            'label'   => $v->label(),
+            'plate'       => $v->plate,
+            'label'       => $v->label(),
+            'type'        => $v->type,
+            'type_label'  => $v->typeLabel(),
+            'ownership'   => $v->ownership,
+            'owner_label' => $v->ownershipLabel(),
+            'description' => $v->description,
             'last_km' => $readings[$v->plate]['km'] ?? null,
             'last_at' => isset($readings[$v->plate]) ? $readings[$v->plate]['at']->format('d/m/Y') : null,
         ])->values();

@@ -29,11 +29,14 @@ final class Vehicle extends Model
     /** Tipos de vehículo: valor guardado → texto en pantalla. */
     public const TYPES = ['carro' => 'Carro', 'moto' => 'Moto'];
 
+    /** De quién es el vehículo: valor guardado → texto en pantalla. */
+    public const OWNERSHIPS = ['empresa' => 'Empresa', 'particular' => 'Particular'];
+
     protected $table = 'vehicles';
 
-    protected $fillable = ['plate', 'type', 'description', 'initial_odometer', 'is_active', 'created_by'];
+    protected $fillable = ['plate', 'type', 'ownership', 'description', 'initial_odometer', 'is_active', 'created_by'];
 
-    protected $attributes = ['type' => 'carro'];
+    protected $attributes = ['type' => 'carro', 'ownership' => 'empresa'];
 
     protected $casts = [
         'is_active'        => 'boolean',
@@ -66,9 +69,14 @@ final class Vehicle extends Model
         return self::TYPES[$this->type] ?? self::TYPES['carro'];
     }
 
-    /** "NOL000 · Carro · Carro de la empresa" o "XYZ12D · Moto" */
+    public function ownershipLabel(): string
+    {
+        return self::OWNERSHIPS[$this->ownership] ?? self::OWNERSHIPS['empresa'];
+    }
+
+    /** "NOL000 · Carro · Empresa" o "XYZ12D · Moto · Particular · Duster blanca" */
     public function label(): string
     {
-        return implode(' · ', array_filter([$this->plate, $this->typeLabel(), $this->description]));
+        return implode(' · ', array_filter([$this->plate, $this->typeLabel(), $this->ownershipLabel(), $this->description]));
     }
 }
