@@ -91,6 +91,13 @@
                 </a>
 
                 <a
+                    href="{{ route('vehicles.index') }}"
+                    class="{{ request()->routeIs('vehicles.*') ? 'bg-reversso text-white' : 'text-white hover:bg-white/10' }} flex items-center px-4 py-3 rounded-2xl transition-all text-xs font-black uppercase tracking-widest italic"
+                >
+                    Vehículos
+                </a>
+
+                <a
                     href="{{ route('users.index') }}"
                     class="{{ request()->routeIs('users.*') ? 'bg-reversso text-white' : 'text-white hover:bg-white/10' }} flex items-center px-4 py-3 rounded-2xl transition-all text-xs font-black uppercase tracking-widest italic"
                 >

@@ -9,7 +9,8 @@ use App\Modules\Logistics\Presentation\Http\Controllers\{
     AttendanceReportController,
     DriverAttendanceController,
     AdminAttendanceController,
-    LogisticsAdminController
+    LogisticsAdminController,
+    VehicleController
 };
 
 Route::get('/', fn() => redirect()->route('login'));
@@ -123,6 +124,21 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/approve-bulk', [LogisticsAdminController::class, 'approveBulk'])->name('approve-bulk');
             Route::post('/disapprove/{id}', [LogisticsAdminController::class, 'disapprove'])->name('disapprove');
             Route::get('/trip/{id}', [LogisticsAdminController::class, 'showTrip'])->name('trip.show');
+        });
+    });
+
+    // ==========================================================
+    // MÓDULO: VEHÍCULOS
+    // - Conductor y admin: agregar un carro que no está en la lista
+    // - Admin: catálogo, descripción, activar/desactivar
+    // ==========================================================
+    Route::prefix('vehicles')->name('vehicles.')->group(function () {
+        Route::post('/', [VehicleController::class, 'store'])->name('store');
+
+        Route::middleware(['role:Administrador'])->group(function () {
+            Route::get('/', [VehicleController::class, 'index'])->name('index');
+            Route::put('/{id}', [VehicleController::class, 'update'])->whereNumber('id')->name('update');
+            Route::post('/{id}/toggle-active', [VehicleController::class, 'toggleActive'])->whereNumber('id')->name('toggle-active');
         });
     });
 

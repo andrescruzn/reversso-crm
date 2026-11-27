@@ -23,7 +23,8 @@ app/Modules/
 └── Logistics/                      # Logística y control de conductores
     ├── TimeTracking/               # Viajes (modelo: TimeTracking, tabla: time_tracking)
     ├── Attendance/                  # Asistencia (modelo: UserAttendance, tabla: user_attendance)
-    └── Overtime/                   # Horas extra (OvertimeCalculatorService)
+    ├── Overtime/                   # Horas extra (OvertimeCalculatorService)
+    └── Fleet/                      # Vehículos (tabla vehicles) + VehicleOdometerService (último km, salto de km)
 ```
 
 ### Patrones
@@ -69,6 +70,7 @@ app/Modules/
 - `roles` — admin/conductor
 - `time_tracking` — viajes (origin, destination, vehicle_plate, odometers, approval)
 - `user_attendance` — check-in/check-out, índice compuesto `(user_id, check_in, check_out)`
+- `vehicles` — catálogo de placas. El viaje guarda la placa como texto, y debe estar activa en el catálogo para iniciar o registrar un viaje (al editar se acepta la placa que ya tenía)
 
 ### Sistema de Aprobación (time_tracking)
 | Estado | `approved_by` | `approved_at` |

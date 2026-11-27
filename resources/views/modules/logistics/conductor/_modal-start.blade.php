@@ -18,21 +18,7 @@
 
         <form action="{{ route('logistics.start') }}" method="POST" class="space-y-6" autocomplete="off">
             @csrf
-            <div>
-                <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Vehículo (Placa)</label>
-                <div class="relative combobox-wrapper">
-                    <input
-                        type="text"
-                        name="vehicle_plate"
-                        id="vehicle_plate"
-                        value="{{ old('vehicle_plate') }}"
-                        required
-                        autocomplete="off"
-                        class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-reversso outline-none uppercase"
-                        placeholder="ABC-123"
-                    >
-                </div>
-            </div>
+            @include('modules.logistics.conductor._vehicle-select', ['prefix' => '', 'autofill' => true, 'returnModal' => 'modal-start-trip'])
 
             <div>
                 <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Punto de Origen</label>
@@ -55,6 +41,8 @@
                 <input
                     type="number"
                     name="start_odometer"
+                    id="start_odometer"
+                    inputmode="numeric"
                     value="{{ old('start_odometer') }}"
                     required
                     min="0"
@@ -62,6 +50,8 @@
                     placeholder="00000"
                 >
             </div>
+
+            @include('modules.logistics.conductor._odometer-confirm', ['bag' => 'startTrip', 'prefix' => ''])
 
             <button type="submit" class="w-full bg-reversso text-white font-black py-5 rounded-2xl uppercase text-xs tracking-widest shadow-xl transition-all">
                 Iniciar Viaje
