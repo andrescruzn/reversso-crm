@@ -2,6 +2,8 @@
 
 Qué hacer con la aplicación en producción (https://panel.reversso.com.co, Hostinger).
 
+**Configuración completa del sistema:** [configuracion.md](configuracion.md).
+
 ## Rutina de cada lunes (no hay cron)
 
 ```bash

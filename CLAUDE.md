@@ -103,8 +103,9 @@ php artisan test
 ## Deploy
 - Repositorio en GitHub
 - Hosting en Hostinger (deploy via SSH + `git pull origin main`)
-- Después de deploy: `php artisan view:clear && php artisan cache:clear`
+- Antes de migrar en producción: `php artisan backup:database --keep=90`. Después: `php artisan optimize:clear`. Si cambió `composer.lock`: `composer install --no-dev --optimize-autoloader`
 - Si cambiaron vistas: correr `npm run build:css` ANTES de commitear/desplegar
+- **Configuración completa** (entornos, `.env` de prod, acceso, migraciones, reglas y constantes): `docs/operacion/configuracion.md`. Al cambiar una configuración, actualizar ese documento en el mismo commit
 
 ## Cómo trabajar (skills en `.claude/skills/` — leer solo cuando la tarea lo pida)
 
