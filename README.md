@@ -10,14 +10,18 @@ Control de jornadas, viajes y horas extra de los conductores de Reversso (Colomb
 
 **Conductor (celular)**
 - Marca entrada y salida de la jornada. Si olvida la salida (> 18 h), el sistema le pide la hora real.
-- Inicia y termina viajes con placa, origen, destino y kilometraje. También puede registrar viajes y jornadas pasadas.
+- Inicia y termina viajes eligiendo el vehículo en tarjetas (placa, carro o moto, empresa o particular). El km inicial se llena con el último km del carro y, si escribe uno más de 500 km por debajo, se le pide confirmarlo. Si el carro no está, lo agrega con su placa y km actual.
+- También puede registrar viajes y jornadas pasadas.
 - Edita sus jornadas de los últimos 7 días, y sus viajes mientras no estén aprobados.
 
 **Administrador**
 - Aprueba o desaprueba viajes, uno por uno o por lote. Antes de aprobar ve alertas: sin jornada, se cruza, km no cuadra, placa en uso.
 - Corrige, cierra o anula jornadas con un motivo obligatorio.
 - Ve el historial de cambios de cada jornada y de cada viaje (tabla `audits`).
-- Reporte de asistencia y horas extra, con exportación a CSV.
+- Reporte de asistencia y horas extra. **"Excel para contabilidad"**: resumen por conductor, detalle por jornada con las 8 categorías de nómina y notas del cálculo (también CSV).
+- Catálogo de **Vehículos**: último km, uso del mes, tipo, empresa/particular, activar o desactivar.
+
+El CRM es **informativo**: contabilidad valida y corrige las horas en el Excel.
 
 ## Horas extra (`app/Modules/Logistics/Overtime`)
 
@@ -50,18 +54,19 @@ No uses el CDN de Tailwind: la app se veía rota en redes WiFi lentas o filtrada
 
 ## Despliegue (Hostinger)
 
-1. Corre `php artisan test` y `npm run build:css` si cambiaron vistas.
+1. Corre `php artisan test`, `vendor/bin/pint --test` y `npm run build:css` si cambiaron vistas.
 2. Haz commit y `git push` a `main`.
 3. Por SSH en el servidor:
    ```bash
    cd ~/domains/reversso.com.co/public_html/reversso-crm
+   php artisan backup:database --keep=90                 # SIEMPRE antes de migrar
    git pull origin main
-   composer install --no-dev --optimize-autoloader
+   composer install --no-dev --optimize-autoloader       # si cambió composer.lock
    php artisan migrate --force
    php artisan optimize:clear
    ```
 
-`.env` de producción: `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, `SESSION_LIFETIME=720`, `LOG_STACK=daily`, `LOG_LEVEL=warning`.
+**Toda la configuración** (`.env` de producción, acceso, migraciones aplicadas, reglas de negocio y constantes, herramientas) está en [`docs/operacion/configuracion.md`](docs/operacion/configuracion.md).
 
 ## Respaldos y limpieza (manual, cada lunes)
 
