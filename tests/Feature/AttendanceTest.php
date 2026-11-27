@@ -93,4 +93,186 @@ class AttendanceTest extends TestCase
         $attendance = UserAttendance::where('user_id', $this->conductor->id)->first();
         $this->assertTrue((bool) $attendance->is_holiday);
     }
+
+    public function test_manual_attendance_is_flagged_as_manual(): void
+    {
+        $this->actingAs($this->conductor)->post(route('attendance.manual'), [
+            'check_in'  => now()->subDays(2)->setTime(7, 0)->format('Y-m-d H:i'),
+            'check_out' => now()->subDays(2)->setTime(17, 0)->format('Y-m-d H:i'),
+        ])->assertSessionHas('success');
+
+        $this->assertDatabaseHas('user_attendance', [
+            'user_id'   => $this->conductor->id,
+            'is_manual' => true,
+        ]);
+    }
+
+    public function test_conductor_can_delete_manual_attendance(): void
+    {
+        $record = UserAttendance::create([
+            'user_id'   => $this->conductor->id,
+            'check_in'  => now()->subDays(2)->setTime(7, 0),
+            'check_out' => now()->subDays(2)->setTime(17, 0),
+            'status'    => 'completed',
+            'is_manual' => true,
+        ]);
+
+        $this->actingAs($this->conductor)
+            ->delete(route('attendance.manual.delete', $record->id))
+            ->assertSessionHas('success');
+
+        $this->assertSoftDeleted('user_attendance', ['id' => $record->id]);
+    }
+
+    public function test_conductor_cannot_delete_regular_attendance(): void
+    {
+        $record = UserAttendance::create([
+            'user_id'   => $this->conductor->id,
+            'check_in'  => now()->subDays(2)->setTime(7, 0),
+            'check_out' => now()->subDays(2)->setTime(17, 0),
+            'status'    => 'completed',
+            'is_manual' => false,
+        ]);
+
+        $this->actingAs($this->conductor)
+            ->delete(route('attendance.manual.delete', $record->id))
+            ->assertSessionHas('error');
+
+        $this->assertNotSoftDeleted('user_attendance', ['id' => $record->id]);
+    }
+
+    public function test_conductor_cannot_delete_another_users_manual_attendance(): void
+    {
+        $other = User::create([
+            'name'      => 'Otro Conductor',
+            'email'     => 'otro@reversso.com',
+            'password'  => 'password123',
+            'is_active' => true,
+        ]);
+        $other->assignRole(Role::where('name', 'conductor')->first());
+
+        $record = UserAttendance::create([
+            'user_id'   => $other->id,
+            'check_in'  => now()->subDays(2)->setTime(7, 0),
+            'check_out' => now()->subDays(2)->setTime(17, 0),
+            'status'    => 'completed',
+            'is_manual' => true,
+        ]);
+
+        $this->actingAs($this->conductor)
+            ->delete(route('attendance.manual.delete', $record->id))
+            ->assertSessionHas('error');
+
+        $this->assertNotSoftDeleted('user_attendance', ['id' => $record->id]);
+    }
+
+    // ------------------------------------------------------------------
+    // Edición de jornadas
+    // ------------------------------------------------------------------
+
+    private function closedAttendance(int $daysAgo, array $extra = []): UserAttendance
+    {
+        return UserAttendance::create(array_merge([
+            'user_id'   => $this->conductor->id,
+            'check_in'  => now()->subDays($daysAgo)->setTime(7, 0),
+            'check_out' => now()->subDays($daysAgo)->setTime(17, 0),
+            'status'    => 'completed',
+        ], $extra));
+    }
+
+    public function test_conductor_can_edit_recent_attendance(): void
+    {
+        $record = $this->closedAttendance(2);
+
+        $this->actingAs($this->conductor)->put(route('attendance.update', $record->id), [
+            'check_in'  => now()->subDays(2)->setTime(6, 30)->format('Y-m-d H:i'),
+            'check_out' => now()->subDays(2)->setTime(18, 0)->format('Y-m-d H:i'),
+        ])->assertSessionHas('success');
+
+        $record->refresh();
+        $this->assertSame('06:30', $record->check_in->format('H:i'));
+        $this->assertSame('18:00', $record->check_out->format('H:i'));
+        $this->assertNotNull($record->edited_at);
+    }
+
+    public function test_conductor_cannot_edit_attendance_older_than_window(): void
+    {
+        $record = $this->closedAttendance(UserAttendance::EDIT_WINDOW_DAYS + 2);
+
+        $this->actingAs($this->conductor)->put(route('attendance.update', $record->id), [
+            'check_in'  => now()->subDays(2)->setTime(6, 30)->format('Y-m-d H:i'),
+            'check_out' => now()->subDays(2)->setTime(18, 0)->format('Y-m-d H:i'),
+        ])->assertSessionHas('error');
+
+        $this->assertNull($record->fresh()->edited_at);
+    }
+
+    public function test_edit_cannot_move_attendance_outside_window(): void
+    {
+        $record = $this->closedAttendance(2);
+
+        $old = now()->subDays(UserAttendance::EDIT_WINDOW_DAYS + 3);
+        $this->actingAs($this->conductor)->put(route('attendance.update', $record->id), [
+            'check_in'  => $old->copy()->setTime(7, 0)->format('Y-m-d H:i'),
+            'check_out' => $old->copy()->setTime(17, 0)->format('Y-m-d H:i'),
+        ])->assertSessionHasErrors('check_in', null, 'editAttendance');
+
+        $this->assertNull($record->fresh()->edited_at);
+    }
+
+    public function test_edit_rejects_overlap_with_other_attendance(): void
+    {
+        $this->closedAttendance(1);
+        $record = $this->closedAttendance(2);
+
+        $this->actingAs($this->conductor)->put(route('attendance.update', $record->id), [
+            'check_in'  => now()->subDays(1)->setTime(8, 0)->format('Y-m-d H:i'),
+            'check_out' => now()->subDays(1)->setTime(12, 0)->format('Y-m-d H:i'),
+        ])->assertSessionHasErrors('check_in', null, 'editAttendance');
+    }
+
+    public function test_edit_allows_keeping_same_range(): void
+    {
+        $record = $this->closedAttendance(2);
+
+        $this->actingAs($this->conductor)->put(route('attendance.update', $record->id), [
+            'check_in'   => $record->check_in->format('Y-m-d H:i'),
+            'check_out'  => $record->check_out->format('Y-m-d H:i'),
+            'is_holiday' => '1',
+        ])->assertSessionHas('success');
+
+        $this->assertTrue((bool) $record->fresh()->is_holiday);
+    }
+
+    public function test_conductor_cannot_edit_another_users_attendance(): void
+    {
+        $other = User::create([
+            'name' => 'Otro', 'email' => 'otro2@reversso.com', 'password' => 'password123', 'is_active' => true,
+        ]);
+        $other->assignRole(Role::where('name', 'conductor')->first());
+        $record = UserAttendance::create([
+            'user_id'   => $other->id,
+            'check_in'  => now()->subDays(2)->setTime(7, 0),
+            'check_out' => now()->subDays(2)->setTime(17, 0),
+            'status'    => 'completed',
+        ]);
+
+        $this->actingAs($this->conductor)->put(route('attendance.update', $record->id), [
+            'check_in'  => now()->subDays(2)->setTime(6, 0)->format('Y-m-d H:i'),
+            'check_out' => now()->subDays(2)->setTime(17, 0)->format('Y-m-d H:i'),
+        ])->assertSessionHas('error');
+
+        $this->assertNull($record->fresh()->edited_at);
+    }
+
+    public function test_conductor_cannot_delete_manual_attendance_older_than_window(): void
+    {
+        $record = $this->closedAttendance(UserAttendance::EDIT_WINDOW_DAYS + 2, ['is_manual' => true]);
+
+        $this->actingAs($this->conductor)
+            ->delete(route('attendance.manual.delete', $record->id))
+            ->assertSessionHas('error');
+
+        $this->assertNotSoftDeleted('user_attendance', ['id' => $record->id]);
+    }
 }

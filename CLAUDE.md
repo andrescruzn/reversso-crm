@@ -4,7 +4,7 @@
 - **Laravel 12** con estructura DDD modular (`app/Modules/`)
 - **PHP 8.2+**
 - Dual auth: Session (web) + JWT via `tymon/jwt-auth` (API)
-- Tailwind CSS via CDN con config custom
+- Tailwind CSS v3 compilado localmente → `public/css/crm.css` (config en `tailwind.config.cjs`). **NO** usar el Play CDN: fallaba en redes WiFi lentas/filtradas
 - Base de datos: MySQL
 
 ## Arquitectura
@@ -44,7 +44,8 @@ app/Modules/
 
 ### UI / Tailwind
 - Color marca: `#E8960C` (amber/gold) → clases `.bg-reversso` / `.text-reversso`
-- Palette `orange` está override completo en tailwind.config (tanto en layout como login)
+- Palette `orange` está override completo en `tailwind.config.cjs` (aplica a layout y login)
+- **Después de agregar clases nuevas en vistas: `npm run build:css` y commitear `public/css/crm.css`** (el servidor no compila)
 - Sidebar: `bg-gray-950`, links activos con `bg-reversso`
 - Mobile: `hidden md:block` para tabla desktop + `md:hidden` para cards mobile
 
@@ -86,15 +87,16 @@ app/Modules/
 ```bash
 php artisan test
 ```
-- 41 tests, 106 assertions
+- 59 tests, 154 assertions (corren en SQLite: `my-history` usa TIMESTAMPDIFF de MySQL y no se puede abrir en tests)
 - Archivos: AuthTest, UserManagementTest, RoleMiddlewareTest, AttendanceTest, TimeTrackingTest, ProfileTest, ExampleTest
 
 ## Deploy
 - Repositorio en GitHub
 - Hosting en Hostinger (deploy via SSH + `git pull origin main`)
 - Después de deploy: `php artisan view:clear && php artisan cache:clear`
+- Si cambiaron vistas: correr `npm run build:css` ANTES de commitear/desplegar
 
 ## Gotchas
 - Campo login "remember" debe llamarse `remember` (no `remember-me`) para Laravel
 - Export CSV debe usar `OvertimeCalculatorService` para horas exactas (no `diffInMinutes` raw)
-- Todas las clases `orange-*` de Tailwind están override en ambos layouts
+- Todas las clases `orange-*` de Tailwind están override en `tailwind.config.cjs`

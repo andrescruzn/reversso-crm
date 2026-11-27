@@ -30,6 +30,7 @@ class TimeTracking extends Model
         'observations',
         'approved_by',
         'approved_at',
+        'edited_at',
     ];
 
     protected function casts(): array
@@ -41,7 +42,32 @@ class TimeTracking extends Model
             'end_odometer' => 'integer',
             'is_holiday' => 'boolean',
             'approved_at' => 'datetime',
+            'edited_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Aprobado = approved_by > 0 y approved_at con fecha.
+     */
+    public function isApproved(): bool
+    {
+        return $this->approved_at !== null && (int) $this->approved_by > 0;
+    }
+
+    /**
+     * Desaprobado = approved_by = 0.
+     */
+    public function isDisapproved(): bool
+    {
+        return $this->approved_by !== null && (int) $this->approved_by === 0;
+    }
+
+    /**
+     * El conductor puede editar/eliminar un viaje cerrado que no esté aprobado.
+     */
+    public function isEditableByDriver(): bool
+    {
+        return $this->end_time !== null && !$this->isApproved();
     }
 
     public function user(): BelongsTo

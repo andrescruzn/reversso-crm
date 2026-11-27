@@ -215,6 +215,9 @@
                             @else
                             <span class="text-[8px] font-black text-orange-500 bg-orange-50 px-2 py-1 rounded-md uppercase border border-orange-100">Pendiente</span>
                             @endif
+                            @if($trip->edited_at)
+                            <span class="ml-1 text-[8px] font-black text-blue-600 bg-blue-50 px-2 py-1 rounded-md uppercase border border-blue-100" title="Editado por el conductor el {{ $trip->edited_at->format('d/m/Y H:i') }}">Editado</span>
+                            @endif
                         </td>
                         <td class="px-8 py-5 text-right">
                             <div class="flex justify-end items-center gap-2">
@@ -273,6 +276,9 @@
                     <span class="text-[8px] font-black text-green-600 bg-green-50 px-2 py-1 rounded-md uppercase border border-green-100">Auditado</span>
                     @else
                     <span class="text-[8px] font-black text-orange-500 bg-orange-50 px-2 py-1 rounded-md uppercase border border-orange-100">Pendiente</span>
+                    @endif
+                    @if($trip->edited_at)
+                    <span class="ml-1 text-[8px] font-black text-blue-600 bg-blue-50 px-2 py-1 rounded-md uppercase border border-blue-100">Editado</span>
                     @endif
                 </div>
 

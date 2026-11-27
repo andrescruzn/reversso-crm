@@ -150,4 +150,125 @@ class TimeTrackingTest extends TestCase
         $response->assertRedirect();
         $response->assertSessionHasErrors([], null, 'startTrip');
     }
+
+    // ------------------------------------------------------------------
+    // Edición de viajes
+    // ------------------------------------------------------------------
+
+    private function closedTrip(array $extra = []): TimeTracking
+    {
+        return TimeTracking::create(array_merge([
+            'user_id'        => $this->conductor->id,
+            'vehicle_plate'  => 'ABC123',
+            'origin'         => 'Oficina Reversso',
+            'destination'    => 'Cliente',
+            'start_time'     => now()->subDays(1)->setTime(8, 0),
+            'end_time'       => now()->subDays(1)->setTime(9, 0),
+            'start_odometer' => 1000,
+            'end_odometer'   => 1050,
+        ], $extra));
+    }
+
+    private function tripPayload(array $override = []): array
+    {
+        return array_merge([
+            'vehicle_plate'  => 'xyz789',
+            'origin'         => 'Oficina Reversso',
+            'destination'    => 'Bodega',
+            'start_time'     => now()->subDays(1)->setTime(8, 0)->format('Y-m-d H:i'),
+            'end_time'       => now()->subDays(1)->setTime(10, 0)->format('Y-m-d H:i'),
+            'start_odometer' => 1000,
+            'end_odometer'   => 1080,
+        ], $override);
+    }
+
+    public function test_conductor_can_edit_pending_trip(): void
+    {
+        $trip = $this->closedTrip();
+
+        $this->actingAs($this->conductor)
+            ->put(route('logistics.my-trip.update', $trip->id), $this->tripPayload())
+            ->assertSessionHas('success');
+
+        $trip->refresh();
+        $this->assertSame('XYZ789', $trip->vehicle_plate);
+        $this->assertSame('Bodega', $trip->destination);
+        $this->assertSame(1080, $trip->end_odometer);
+        $this->assertNotNull($trip->edited_at);
+        $this->assertNull($trip->approved_by);
+    }
+
+    public function test_conductor_cannot_edit_approved_trip(): void
+    {
+        $trip = $this->closedTrip(['approved_by' => 1, 'approved_at' => now()]);
+
+        $this->actingAs($this->conductor)
+            ->put(route('logistics.my-trip.update', $trip->id), $this->tripPayload())
+            ->assertSessionHas('error');
+
+        $trip->refresh();
+        $this->assertSame('Cliente', $trip->destination);
+        $this->assertNull($trip->edited_at);
+    }
+
+    public function test_editing_disapproved_trip_returns_it_to_pending(): void
+    {
+        $trip = $this->closedTrip(['approved_by' => 0, 'approved_at' => null]);
+
+        $this->actingAs($this->conductor)
+            ->put(route('logistics.my-trip.update', $trip->id), $this->tripPayload())
+            ->assertSessionHas('success');
+
+        $trip->refresh();
+        $this->assertNull($trip->approved_by);
+        $this->assertNull($trip->approved_at);
+        $this->assertNotNull($trip->edited_at);
+    }
+
+    public function test_edit_trip_validates_odometer(): void
+    {
+        $trip = $this->closedTrip();
+
+        $this->actingAs($this->conductor)
+            ->put(route('logistics.my-trip.update', $trip->id), $this->tripPayload(['end_odometer' => 900]))
+            ->assertSessionHasErrors('end_odometer', null, 'editTrip');
+
+        $this->assertNull($trip->fresh()->edited_at);
+    }
+
+    public function test_conductor_cannot_delete_approved_trip(): void
+    {
+        $trip = $this->closedTrip(['approved_by' => 1, 'approved_at' => now()]);
+
+        $this->actingAs($this->conductor)
+            ->delete(route('logistics.manual-trip.delete', $trip->id))
+            ->assertSessionHas('error');
+
+        $this->assertNotSoftDeleted('time_tracking', ['id' => $trip->id]);
+    }
+
+    public function test_conductor_cannot_edit_another_users_trip(): void
+    {
+        $other = User::create([
+            'name' => 'Otro', 'email' => 'otro@reversso.com', 'password' => 'password123', 'is_active' => true,
+        ]);
+        $trip = $this->closedTrip(['user_id' => $other->id]);
+
+        $this->actingAs($this->conductor)
+            ->put(route('logistics.my-trip.update', $trip->id), $this->tripPayload())
+            ->assertSessionHas('error');
+
+        $this->assertNull($trip->fresh()->edited_at);
+    }
+
+    public function test_logistics_page_renders_with_edit_controls(): void
+    {
+        $this->closedTrip();
+
+        $this->actingAs($this->conductor)
+            ->get(route('logistics.index'))
+            ->assertOk()
+            ->assertSee('Editar Viaje')
+            ->assertSee('openEditTripModal', false);
+    }
 }

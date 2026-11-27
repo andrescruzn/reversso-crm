@@ -5,30 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=0">
     <title>Login | Reversso CRM</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        orange: {
-                            50:  '#fef6e8',
-                            100: '#fde9c4',
-                            200: '#fbd48e',
-                            300: '#f5b94d',
-                            400: '#f0a520',
-                            500: '#E8960C',
-                            600: '#c97d08',
-                            700: '#a66306',
-                            800: '#7d4b05',
-                            900: '#5c3704',
-                            950: '#3a2202',
-                        },
-                    },
-                },
-            },
-        }
-    </script>
+    {{-- Estilos compilados localmente (antes: Play CDN cdn.tailwindcss.com, fallaba en redes WiFi lentas/filtradas) --}}
+    <link rel="stylesheet" href="{{ asset('css/crm.css') }}?v={{ @filemtime(public_path('css/crm.css')) }}">
     <style>
         .bg-reversso { background-color: #E8960C; }
         .text-reversso { color: #E8960C; }

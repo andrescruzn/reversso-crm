@@ -65,6 +65,7 @@ Route::middleware(['auth'])->group(function () {
             Route::post('/check-out', [AttendanceController::class, 'checkOut'])->name('checkout');
             Route::post('/manual', [AttendanceController::class, 'manualAttendance'])->name('manual');
             Route::delete('/manual/{id}', [AttendanceController::class, 'deleteManual'])->name('manual.delete');
+            Route::put('/{id}', [AttendanceController::class, 'update'])->whereNumber('id')->name('update');
             Route::get('/my-history', [AttendanceController::class, 'myHistory'])->name('my-history');
         });
 
@@ -99,6 +100,7 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/history', [TimeTrackingController::class, 'history'])->name('history');
             Route::post('/manual-trip', [TimeTrackingController::class, 'manualTrip'])->name('manual-trip');
             Route::delete('/manual-trip/{id}', [TimeTrackingController::class, 'deleteManualTrip'])->name('manual-trip.delete');
+            Route::put('/my-trip/{id}', [TimeTrackingController::class, 'updateTrip'])->whereNumber('id')->name('my-trip.update');
         });
 
         // ------------------------------------------

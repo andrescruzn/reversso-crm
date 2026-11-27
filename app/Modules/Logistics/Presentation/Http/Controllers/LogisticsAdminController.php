@@ -39,7 +39,7 @@ class LogisticsAdminController extends Controller
             // ================================================================
             $fromDate = $fromDateStr
                 ? Carbon::parse($fromDateStr)->startOfDay()
-                : Carbon::today('America/Bogota')->startOfDay();
+                : Carbon::today('America/Bogota')->startOfMonth(); // por defecto: mes actual
 
             $toDate = $toDateStr
                 ? Carbon::parse($toDateStr)->endOfDay()
@@ -243,7 +243,7 @@ class LogisticsAdminController extends Controller
 
         $fromDate = $fromDateStr
             ? Carbon::parse($fromDateStr)->startOfDay()
-            : Carbon::today('America/Bogota')->startOfDay();
+            : Carbon::today('America/Bogota')->startOfMonth(); // por defecto: mes actual
 
         $toDate = $toDateStr
             ? Carbon::parse($toDateStr)->endOfDay()

@@ -74,6 +74,17 @@
     </div>
 </div>
 
+{{-- AYUDA --}}
+<div class="mb-8 p-5 bg-orange-50 border border-orange-100 rounded-[28px] flex gap-4 items-start">
+    <div class="w-9 h-9 shrink-0 bg-white rounded-xl flex items-center justify-center text-reversso font-black">?</div>
+    <div class="text-xs text-gray-700 leading-relaxed">
+        <p class="font-black uppercase text-[10px] tracking-widest text-reversso mb-1">¿Te equivocaste en una jornada?</p>
+        <p>Usa <strong>Editar</strong> (ícono de lápiz) para corregir la entrada, la salida o si fue festivo. Puedes editar jornadas de los <strong>últimos {{ \App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance::EDIT_WINDOW_DAYS }} días</strong>.</p>
+        <p class="mt-1">Solo puedes <strong>eliminar</strong> jornadas que registraste con "Registrar jornada pasada" (por ejemplo, si quedó duplicada). Para algo más antiguo, habla con el administrador.</p>
+        <p class="mt-1 text-gray-500">Las jornadas que edites le aparecen al administrador marcadas como <strong>"Editada"</strong>.</p>
+    </div>
+</div>
+
 {{-- ============================================================ --}}
 {{-- STATS --}}
 {{-- ============================================================ --}}
@@ -186,16 +197,43 @@
                                     Normal
                                 </span>
                             @endif
+                            @if($rec->is_manual)
+                                <span class="ml-1 px-2 py-1 rounded-full text-[8px] font-black uppercase bg-gray-50 text-gray-500 border border-gray-200">Manual</span>
+                            @endif
+                            @if($rec->edited_at)
+                                <span class="ml-1 px-2 py-1 rounded-full text-[8px] font-black uppercase bg-blue-50 text-blue-600 border border-blue-100" title="Editada el {{ $rec->edited_at->format('d M Y h:i A') }}">Editada</span>
+                            @endif
                         </td>
 
                         {{-- Acciones --}}
-                        <td class="px-6 py-5 text-right">
-                            <form action="{{ route('attendance.manual.delete', $rec->id) }}" method="POST"
+                        <td class="px-6 py-5 text-right whitespace-nowrap">
+                            @if($rec->isEditableByDriver())
+                                <button type="button"
+                                    onclick="openEditAttendanceModal(this)"
+                                    data-id="{{ $rec->id }}"
+                                    data-check-in="{{ $rec->check_in->format('Y-m-d\\TH:i') }}"
+                                    data-check-out="{{ $rec->check_out->format('Y-m-d\\TH:i') }}"
+                                    data-holiday="{{ $rec->is_holiday ? 1 : 0 }}"
+                                    class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all"
+                                    title="Editar jornada">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536M9 13l6.232-6.232a2.5 2.5 0 113.536 3.536L12.536 16.536 9 17l.464-3.536z"/>
+                                    </svg>
+                                </button>
+                            @else
+                                <span class="inline-flex items-center justify-center w-9 h-9 text-gray-300" title="Solo puedes editar jornadas de los últimos {{ \App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance::EDIT_WINDOW_DAYS }} días">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                                    </svg>
+                                </span>
+                            @endif
+                            @if($rec->is_manual && $rec->isEditableByDriver())
+                            <form action="{{ route('attendance.manual.delete', $rec->id) }}" method="POST" class="inline"
                                   data-confirm="¿Eliminar esta jornada? Las horas extra se recalcularán.">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit"
-                                    class="opacity-0 group-hover:opacity-100 inline-flex items-center justify-center w-9 h-9 rounded-xl bg-red-50 text-red-400 hover:bg-red-100 hover:text-red-600 transition-all"
+                                    class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-red-50 text-red-400 hover:bg-red-100 hover:text-red-600 transition-all"
                                     title="Eliminar jornada">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -203,6 +241,7 @@
                                     </svg>
                                 </button>
                             </form>
+                            @endif
                         </td>
                     </tr>
                 @empty
@@ -238,6 +277,24 @@
                         @if($rec->is_holiday)
                             <span class="px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-orange-50 text-reversso border border-orange-100">Festivo</span>
                         @endif
+                        @if($rec->edited_at)
+                            <span class="px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-blue-50 text-blue-600 border border-blue-100">Editada</span>
+                        @endif
+                        @if($rec->isEditableByDriver())
+                            <button type="button"
+                                onclick="openEditAttendanceModal(this)"
+                                data-id="{{ $rec->id }}"
+                                data-check-in="{{ $rec->check_in->format('Y-m-d\\TH:i') }}"
+                                data-check-out="{{ $rec->check_out->format('Y-m-d\\TH:i') }}"
+                                data-holiday="{{ $rec->is_holiday ? 1 : 0 }}"
+                                class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all"
+                                title="Editar jornada">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536M9 13l6.232-6.232a2.5 2.5 0 113.536 3.536L12.536 16.536 9 17l.464-3.536z"/>
+                                </svg>
+                            </button>
+                        @endif
+                        @if($rec->is_manual && $rec->isEditableByDriver())
                         <form action="{{ route('attendance.manual.delete', $rec->id) }}" method="POST"
                               data-confirm="¿Eliminar esta jornada? Las horas extra se recalcularán.">
                             @csrf
@@ -250,6 +307,7 @@
                                 </svg>
                             </button>
                         </form>
+                        @endif
                     </div>
                 </div>
 
@@ -321,13 +379,13 @@
 
             <div>
                 <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Fecha y hora de entrada</label>
-                <input type="datetime-local" name="check_in" value="{{ old('check_in') }}" required
+                <input type="datetime-local" name="check_in" value="{{ session('open_modal') === 'modal-manual-attendance' ? old('check_in') : '' }}" required
                        class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-reversso outline-none">
             </div>
 
             <div>
                 <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Fecha y hora de salida</label>
-                <input type="datetime-local" name="check_out" value="{{ old('check_out') }}" required
+                <input type="datetime-local" name="check_out" value="{{ session('open_modal') === 'modal-manual-attendance' ? old('check_out') : '' }}" required
                        class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-reversso outline-none">
             </div>
 
@@ -339,7 +397,7 @@
                     </label>
                     <div class="relative flex items-center">
                         <input type="checkbox" name="is_holiday" value="1" id="ma_is_holiday"
-                               {{ old('is_holiday') ? 'checked' : '' }}
+                               {{ session('open_modal') === 'modal-manual-attendance' && old('is_holiday') ? 'checked' : '' }}
                                class="peer h-5 w-5 cursor-pointer appearance-none rounded-md border border-gray-300 transition-all checked:border-orange-500 checked:bg-orange-500">
                         <svg class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white opacity-0 peer-checked:opacity-100 pointer-events-none"
                              fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -357,11 +415,102 @@
     </div>
 </div>
 
+{{-- ============================================================ --}}
+{{-- MODAL EDITAR JORNADA --}}
+{{-- ============================================================ --}}
+<div id="modal-edit-attendance" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/80 backdrop-blur-sm" onclick="toggleGlobalModal('modal-edit-attendance')"></div>
+
+    <div class="relative bg-white w-full max-w-md rounded-[40px] p-10 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <button onclick="toggleGlobalModal('modal-edit-attendance')" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+        </button>
+
+        <div class="text-center mb-7">
+            <h3 class="text-2xl font-black text-gray-900 uppercase italic tracking-tighter">Editar Jornada</h3>
+            <p class="text-xs text-gray-400 mt-1">Corrige la hora de entrada o de salida. Las horas extra se recalculan solas.</p>
+        </div>
+
+        @if($errors->hasBag('editAttendance') && $errors->editAttendance->any())
+            <div class="mb-5 p-4 bg-red-50 text-red-700 text-[10px] font-black uppercase rounded-2xl">
+                @foreach($errors->editAttendance->all() as $error)
+                    <p>{{ $error }}</p>
+                @endforeach
+            </div>
+        @endif
+
+        <form id="form-edit-attendance" action="" method="POST" class="space-y-4">
+            @csrf
+            @method('PUT')
+
+            <div>
+                <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Fecha y hora de entrada</label>
+                <input type="datetime-local" name="check_in" id="ea_check_in" required
+                       class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-reversso outline-none">
+            </div>
+
+            <div>
+                <label class="block text-[10px] font-black text-gray-400 uppercase mb-2 ml-2 tracking-widest">Fecha y hora de salida</label>
+                <input type="datetime-local" name="check_out" id="ea_check_out" required
+                       class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold focus:ring-2 focus:ring-reversso outline-none">
+            </div>
+
+            <div class="p-4 bg-gray-50 rounded-2xl border border-gray-100 hover:border-orange-200 transition-colors cursor-pointer group"
+                 onclick="if (event.target.id !== 'ea_is_holiday') document.getElementById('ea_is_holiday').click()">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-black text-gray-700 uppercase italic group-hover:text-reversso transition-colors">
+                        ¿Es día Festivo / Dominical?
+                    </span>
+                    <div class="relative flex items-center">
+                        <input type="checkbox" name="is_holiday" value="1" id="ea_is_holiday"
+                               class="peer h-5 w-5 cursor-pointer appearance-none rounded-md border border-gray-300 transition-all checked:border-orange-500 checked:bg-orange-500">
+                        <svg class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white opacity-0 peer-checked:opacity-100 pointer-events-none"
+                             fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <p class="text-[10px] text-gray-400 font-bold text-center">El administrador verá esta jornada marcada como "Editada".</p>
+
+            <button type="submit"
+                    class="w-full bg-gray-900 hover:bg-black text-white font-black py-5 rounded-2xl uppercase text-xs tracking-widest shadow-xl transition-all mt-2">
+                Guardar Cambios
+            </button>
+        </form>
+    </div>
+</div>
+
 <script>
+const ATTENDANCE_UPDATE_URL = @json(route('attendance.update', ['id' => '__ID__']));
+
+function fillEditAttendanceModal(id, checkIn, checkOut, holiday) {
+    document.getElementById('form-edit-attendance').action = ATTENDANCE_UPDATE_URL.replace('__ID__', id);
+    document.getElementById('ea_check_in').value  = checkIn || '';
+    document.getElementById('ea_check_out').value = checkOut || '';
+    document.getElementById('ea_is_holiday').checked = String(holiday) === '1';
+    document.getElementById('modal-edit-attendance').classList.remove('hidden');
+}
+
+function openEditAttendanceModal(btn) {
+    fillEditAttendanceModal(btn.dataset.id, btn.dataset.checkIn, btn.dataset.checkOut, btn.dataset.holiday);
+}
+
 window.addEventListener('load', function () {
     const openModal = @json(session('open_modal'));
     if (openModal === 'modal-manual-attendance') {
         document.getElementById('modal-manual-attendance')?.classList.remove('hidden');
+    }
+    if (openModal === 'modal-edit-attendance') {
+        fillEditAttendanceModal(
+            @json(old('attendance_id')),
+            @json(old('check_in')),
+            @json(old('check_out')),
+            @json(old('is_holiday') ? '1' : '0')
+        );
     }
 });
 </script>

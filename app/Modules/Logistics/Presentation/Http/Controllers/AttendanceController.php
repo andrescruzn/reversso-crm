@@ -212,6 +212,8 @@ final class AttendanceController extends Controller
                     'check_out'     => $item->check_out ? Carbon::parse($item->check_out)->format('H:i') : 'PTE',
                     'is_holiday'    => (bool) $item->is_holiday, // flag manual DB
                     'is_summary'    => false,
+                    'is_manual'     => (bool) $item->is_manual,
+                    'edited_at'     => $item->edited_at ? Carbon::parse($item->edited_at) : null,
 
                     'is_holiday_effective' => $isHolidayEffective,
 
@@ -437,18 +439,7 @@ final class AttendanceController extends Controller
         $checkOut = Carbon::parse($data['check_out']);
 
         // Verificar solapamiento con registros existentes del usuario
-        $overlap = UserAttendance::where('user_id', $userId)
-            ->where(function ($q) use ($checkIn, $checkOut) {
-                $q->whereBetween('check_in', [$checkIn, $checkOut])
-                  ->orWhereBetween('check_out', [$checkIn, $checkOut])
-                  ->orWhere(function ($q2) use ($checkIn, $checkOut) {
-                      $q2->where('check_in', '<=', $checkIn)
-                         ->where('check_out', '>=', $checkOut);
-                  });
-            })
-            ->exists();
-
-        if ($overlap) {
+        if ($this->hasOverlap($userId, $checkIn, $checkOut)) {
             return redirect()
                 ->back()
                 ->withInput()
@@ -465,11 +456,89 @@ final class AttendanceController extends Controller
             'check_out'  => $checkOut,
             'is_holiday' => $request->boolean('is_holiday'),
             'status'     => 'completed',
+            'is_manual'  => true,
         ]);
 
         OvertimeCalculatorService::clearCacheForUser($userId);
 
         return redirect()->back()->with('success', 'Asistencia registrada correctamente.');
+    }
+
+    /**
+     * El conductor corrige una jornada propia (entrada, salida, festivo).
+     * Solo jornadas cerradas de los últimos UserAttendance::EDIT_WINDOW_DAYS días.
+     */
+    public function update(Request $request, int $id): RedirectResponse
+    {
+        $userId = (int) Auth::id();
+
+        $record = UserAttendance::where('id', $id)
+            ->where('user_id', $userId)
+            ->first();
+
+        if (!$record) {
+            return redirect()->back()->with('error', 'Jornada no encontrada o no tienes permiso para editarla.');
+        }
+
+        if ($record->check_out === null) {
+            return redirect()->back()->with('error', 'No puedes editar la jornada en curso. Marca la salida primero.');
+        }
+
+        if (!$record->isEditableByDriver()) {
+            return redirect()->back()->with('error', 'Solo puedes editar jornadas de los últimos ' . UserAttendance::EDIT_WINDOW_DAYS . ' días. Para algo más antiguo, habla con el administrador.');
+        }
+
+        $windowStart = UserAttendance::editWindowStart();
+
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'check_in'   => ['required', 'date', 'after_or_equal:' . $windowStart->toDateTimeString(), 'before_or_equal:now'],
+            'check_out'  => ['required', 'date', 'after:check_in', 'before_or_equal:now'],
+            'is_holiday' => ['nullable', 'boolean'],
+        ], [
+            'check_in.required'        => 'La fecha y hora de entrada es obligatoria.',
+            'check_in.date'            => 'La fecha de entrada no es válida.',
+            'check_in.after_or_equal'  => 'La entrada debe estar dentro de los últimos ' . UserAttendance::EDIT_WINDOW_DAYS . ' días.',
+            'check_in.before_or_equal' => 'La entrada no puede estar en el futuro.',
+            'check_out.required'       => 'La fecha y hora de salida es obligatoria.',
+            'check_out.date'           => 'La fecha de salida no es válida.',
+            'check_out.after'          => 'La hora de salida debe ser posterior a la de entrada.',
+            'check_out.before_or_equal'=> 'La salida no puede estar en el futuro.',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()
+                ->back()
+                ->withInput($request->all() + ['attendance_id' => $id])
+                ->with('open_modal', 'modal-edit-attendance')
+                ->withErrors($validator->errors(), 'editAttendance');
+        }
+
+        $data = $validator->validated();
+        $checkIn  = Carbon::parse($data['check_in']);
+        $checkOut = Carbon::parse($data['check_out']);
+
+        if ($this->hasOverlap($userId, $checkIn, $checkOut, $record->id)) {
+            return redirect()
+                ->back()
+                ->withInput($request->all() + ['attendance_id' => $id])
+                ->with('open_modal', 'modal-edit-attendance')
+                ->withErrors(
+                    ['check_in' => 'El rango de horas se cruza con otra de tus jornadas.'],
+                    'editAttendance'
+                );
+        }
+
+        $record->update([
+            'check_in'   => $checkIn,
+            'check_out'  => $checkOut,
+            'is_holiday' => $request->boolean('is_holiday'),
+            'edited_at'  => now(),
+        ]);
+
+        // ⚠️ CRÍTICO: invalidar caché SIEMPRE que se toque user_attendance
+        OvertimeCalculatorService::clearCacheForUser($userId);
+
+        return redirect()->back()->with('success', 'Jornada actualizada. El administrador la verá marcada como "Editada".');
     }
 
     public function deleteManual(int $id): RedirectResponse
@@ -479,11 +548,16 @@ final class AttendanceController extends Controller
         $record = UserAttendance::where('id', $id)
             ->where('user_id', $userId)
             ->where('status', 'completed')
+            ->where('is_manual', true) // solo jornadas registradas manualmente
             ->whereNotNull('check_out')
             ->first();
 
         if (!$record) {
-            return redirect()->back()->with('error', 'Registro no encontrado o no tienes permiso para eliminarlo.');
+            return redirect()->back()->with('error', 'Solo puedes eliminar jornadas que registraste manualmente. Si una jornada normal tiene un error, usa "Editar".');
+        }
+
+        if (!$record->isEditableByDriver()) {
+            return redirect()->back()->with('error', 'Solo puedes eliminar jornadas de los últimos ' . UserAttendance::EDIT_WINDOW_DAYS . ' días. Para algo más antiguo, habla con el administrador.');
         }
 
         $record->delete();
@@ -570,6 +644,24 @@ final class AttendanceController extends Controller
         }
 
         return $query;
+    }
+
+    /**
+     * ¿El rango se cruza con otra jornada del usuario? (opcionalmente excluyendo una)
+     */
+    private function hasOverlap(int $userId, Carbon $checkIn, Carbon $checkOut, ?int $excludeId = null): bool
+    {
+        return UserAttendance::where('user_id', $userId)
+            ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
+            ->where(function ($q) use ($checkIn, $checkOut) {
+                $q->whereBetween('check_in', [$checkIn, $checkOut])
+                  ->orWhereBetween('check_out', [$checkIn, $checkOut])
+                  ->orWhere(function ($q2) use ($checkIn, $checkOut) {
+                      $q2->where('check_in', '<=', $checkIn)
+                         ->where('check_out', '>=', $checkOut);
+                  });
+            })
+            ->exists();
     }
 
     private function formatHoursToTime(float $hoursDecimal): string
