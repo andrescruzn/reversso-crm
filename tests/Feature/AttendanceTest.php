@@ -340,4 +340,60 @@ class AttendanceTest extends TestCase
             'check_out' => now()->subDays(2)->setTime(23, 10)->format('Y-m-d H:i'),
         ])->assertSessionHas('success');
     }
+
+    // ------------------------------------------------------------------
+    // Fase 2: jornada olvidada abierta
+    // ------------------------------------------------------------------
+
+    private function openShiftSince(\Illuminate\Support\Carbon $checkIn): UserAttendance
+    {
+        return UserAttendance::create([
+            'user_id'  => $this->conductor->id,
+            'check_in' => $checkIn,
+            'status'   => 'active',
+        ]);
+    }
+
+    public function test_stale_open_shift_requires_real_check_out_time(): void
+    {
+        $record = $this->openShiftSince(now()->subDays(3)->setTime(7, 0));
+
+        // Sin hora: no la cierra "ahora" (serían ~3 días de horas extra)
+        $this->actingAs($this->conductor)->post(route('attendance.checkout'))
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHas('error');
+        $this->assertNull($record->fresh()->check_out);
+
+        // Con una hora real dentro del máximo: la cierra y queda marcada como editada
+        $out = now()->subDays(3)->setTime(17, 30);
+        $this->actingAs($this->conductor)->post(route('attendance.checkout'), [
+            'check_out_at' => $out->format('Y-m-d H:i'),
+        ])->assertSessionHas('success');
+
+        $record->refresh();
+        $this->assertSame($out->format('Y-m-d H:i'), $record->check_out->format('Y-m-d H:i'));
+        $this->assertSame('completed', $record->status);
+        $this->assertNotNull($record->edited_at);
+    }
+
+    public function test_stale_open_shift_rejects_check_out_beyond_max_length(): void
+    {
+        $record = $this->openShiftSince(now()->subDays(3)->setTime(7, 0));
+
+        $this->actingAs($this->conductor)->post(route('attendance.checkout'), [
+            'check_out_at' => now()->subDays(2)->setTime(7, 0)->format('Y-m-d H:i'), // 24 h
+        ])->assertSessionHas('error');
+
+        $this->assertNull($record->fresh()->check_out);
+    }
+
+    public function test_dashboard_shows_forgotten_shift_form(): void
+    {
+        $this->openShiftSince(now()->subDays(2)->setTime(7, 0));
+
+        $this->actingAs($this->conductor)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('¿Olvidaste marcar salida?')
+            ->assertSee('name="check_out_at"', false);
+    }
 }
