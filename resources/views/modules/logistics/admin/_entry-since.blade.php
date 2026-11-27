@@ -1,0 +1,3 @@
+{{-- Hora de entrada de una jornada abierta; si lleva 12 h o más, aviso y enlace para cerrarla. Parámetro: $person (start_time, attendance_id) --}}
+@php $__in = \Carbon\Carbon::parse($person->start_time); $__h = (int) floor($__in->diffInMinutes(now()) / 60); @endphp
+Entrada: {{ $__in->isToday() ? $__in->format('H:i') : $__in->translatedFormat('d M H:i') }}@if($__h >= \App\Modules\Logistics\Presentation\Http\ViewComposers\AdminPendingComposer::STALE_HOURS) <span class="ml-1 not-italic px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-black" title="Posible jornada olvidada sin marcar salida">Abierta hace {{ $__h }} h</span> <a href="{{ route('attendance.admin.edit', $person->attendance_id) }}" class="ml-1 not-italic font-black text-gray-900 underline">Cerrar</a>@endif

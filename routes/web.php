@@ -1,19 +1,19 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
+use App\Modules\Logistics\Presentation\Http\Controllers\AdminAttendanceController;
+use App\Modules\Logistics\Presentation\Http\Controllers\AttendanceReportController;
+use App\Modules\Logistics\Presentation\Http\Controllers\DashboardController;
+use App\Modules\Logistics\Presentation\Http\Controllers\DriverAttendanceController;
+use App\Modules\Logistics\Presentation\Http\Controllers\LogisticsAdminController;
+use App\Modules\Logistics\Presentation\Http\Controllers\TimeTrackingController;
+use App\Modules\Logistics\Presentation\Http\Controllers\VehicleController;
+use App\Modules\Users\Presentation\Http\Controllers\AuthController;
+use App\Modules\Users\Presentation\Http\Controllers\ProfileController;
+use App\Modules\Users\Presentation\Http\Controllers\UserController;
 use Illuminate\Http\Request;
-use App\Modules\Users\Presentation\Http\Controllers\{AuthController, UserController, ProfileController};
-use App\Modules\Logistics\Presentation\Http\Controllers\{
-    DashboardController,
-    TimeTrackingController,
-    AttendanceReportController,
-    DriverAttendanceController,
-    AdminAttendanceController,
-    LogisticsAdminController,
-    VehicleController
-};
+use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn() => redirect()->route('login'));
+Route::get('/', fn () => redirect()->route('login'));
 
 // Autenticación
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');

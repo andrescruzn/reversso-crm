@@ -37,6 +37,7 @@ Revisar el diff completo de la rama: `git diff main...HEAD`. Reportar cada halla
 
 ## 5. Cierre
 - [ ] `php artisan test` en verde, con tests nuevos para cada regla nueva.
+- [ ] `vendor/bin/pint` sin cambios pendientes (el CI corre `pint --test` y falla si hay código sin formatear).
 - [ ] `npm run build:css` si cambiaron clases, y `public/css/crm.css` commiteado.
 - [ ] Migraciones nuevas reversibles (`down()`), y anotadas para el deploy (`migrate --force`).
 - [ ] Sin código muerto, `dd()`, `dump()` ni `console.log` olvidados.

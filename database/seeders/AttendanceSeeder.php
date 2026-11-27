@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 use App\Modules\Users\Infrastructure\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class AttendanceSeeder extends Seeder
 {
     public function run(): void
     {
-        $conductores = User::whereHas('roles', fn($q) => $q->where('name', 'conductor'))->get();
+        $conductores = User::whereHas('roles', fn ($q) => $q->where('name', 'conductor'))->get();
 
         $startDate = Carbon::now()->subMonths(3);
         $endDate = Carbon::now();
@@ -21,7 +21,7 @@ class AttendanceSeeder extends Seeder
         foreach ($conductores as $conductor) {
             $data = [];
             for ($date = $startDate->copy(); $date->lte($endDate); $date->addDay()) {
-                if ($date->dayOfWeek === Carbon::SATURDAY) continue;
+                if ($date->dayOfWeek === Carbon::SATURDAY) { continue; }
 
                 $isSunday = ($date->dayOfWeek === Carbon::SUNDAY);
 

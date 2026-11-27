@@ -2,10 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance;
 use App\Modules\Users\Infrastructure\Models\Role;
 use App\Modules\Users\Infrastructure\Models\User;
-use App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class AttendanceTest extends TestCase
@@ -345,7 +346,7 @@ class AttendanceTest extends TestCase
     // Fase 2: jornada olvidada abierta
     // ------------------------------------------------------------------
 
-    private function openShiftSince(\Illuminate\Support\Carbon $checkIn): UserAttendance
+    private function openShiftSince(Carbon $checkIn): UserAttendance
     {
         return UserAttendance::create([
             'user_id'  => $this->conductor->id,

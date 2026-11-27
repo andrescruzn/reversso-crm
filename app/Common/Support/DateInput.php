@@ -27,11 +27,11 @@ final class DateInput
 
     public static function startOfDay(mixed $value, \DateTimeInterface $default): Carbon
     {
-        return Carbon::parse(self::date($value, $default->format("Y-m-d")))->startOfDay();
+        return Carbon::parse(self::date($value, $default->format('Y-m-d')))->startOfDay();
     }
 
     public static function endOfDay(mixed $value, \DateTimeInterface $default): Carbon
     {
-        return Carbon::parse(self::date($value, $default->format("Y-m-d")))->endOfDay();
+        return Carbon::parse(self::date($value, $default->format('Y-m-d')))->endOfDay();
     }
 }

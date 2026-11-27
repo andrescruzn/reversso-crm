@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Modules\Users\Infrastructure\Models\Role;
 use App\Modules\Users\Infrastructure\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class SecurityTest extends TestCase
@@ -82,8 +84,8 @@ class SecurityTest extends TestCase
 
     public function test_expired_csrf_token_redirects_with_message_instead_of_419_page(): void
     {
-        \Illuminate\Support\Facades\Route::middleware('web')->post('/_test-419', function () {
-            throw new \Illuminate\Session\TokenMismatchException('CSRF token mismatch.');
+        Route::middleware('web')->post('/_test-419', function () {
+            throw new TokenMismatchException('CSRF token mismatch.');
         });
 
         // Invitado (sesión vencida) → login con mensaje

@@ -167,6 +167,7 @@ final class OvertimeCalculatorService
 
                 if ($seconds <= 0) {
                     $cursor = $boundary;
+
                     continue;
                 }
 

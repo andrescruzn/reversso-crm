@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
-use App\Modules\Users\Infrastructure\Models\{Role, User};
+use App\Modules\Users\Infrastructure\Models\Role;
+use App\Modules\Users\Infrastructure\Models\User;
 use Illuminate\Database\Seeder;
 
 class AdminUserSeeder extends Seeder

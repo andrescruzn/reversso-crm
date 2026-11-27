@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Users\Infrastructure\Models\User;
+
 return [
 
     'defaults' => [
@@ -17,7 +19,7 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => App\Modules\Users\Infrastructure\Models\User::class, // Modelo Modular
+            'model' => User::class, // Modelo Modular
         ],
     ],
 

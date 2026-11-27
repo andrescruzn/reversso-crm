@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Users\Presentation\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Users\Infrastructure\Models\User;
 use App\Modules\Users\Infrastructure\Models\Role;
-use Illuminate\Http\Request;
+use App\Modules\Users\Infrastructure\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -28,7 +29,7 @@ class UserController extends Controller
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
+                    ->orWhere('email', 'like', "%{$search}%");
             });
         }
 
@@ -186,10 +187,10 @@ class UserController extends Controller
 
         // Si se desactiva: invalidar "recordarme" y cerrar sus sesiones abiertas
         if (!$editUser->is_active) {
-            $editUser->forceFill(['remember_token' => \Illuminate\Support\Str::random(60)])->save();
+            $editUser->forceFill(['remember_token' => Str::random(60)])->save();
 
             if (config('session.driver') === 'database') {
-                \Illuminate\Support\Facades\DB::table(config('session.table', 'sessions'))
+                DB::table(config('session.table', 'sessions'))
                     ->where('user_id', $editUser->id)
                     ->delete();
             }

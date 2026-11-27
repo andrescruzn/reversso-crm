@@ -30,6 +30,7 @@ class RoleMiddlewareTest extends TestCase
             'is_active' => true,
         ]);
         $user->assignRole(Role::where('name', $roleName)->first());
+
         return $user;
     }
 

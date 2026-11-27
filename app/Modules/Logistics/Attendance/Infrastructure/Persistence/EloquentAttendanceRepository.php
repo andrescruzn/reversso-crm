@@ -6,8 +6,8 @@ namespace App\Modules\Logistics\Attendance\Infrastructure\Persistence;
 
 use App\Modules\Logistics\Attendance\Domain\Contracts\AttendanceRepositoryInterface;
 use App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 final class EloquentAttendanceRepository implements AttendanceRepositoryInterface
 {
