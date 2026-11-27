@@ -3,7 +3,7 @@
 ## Stack
 - **Laravel 12** con estructura DDD modular (`app/Modules/`)
 - **PHP 8.2+**
-- Dual auth: Session (web) + JWT via `tymon/jwt-auth` (API)
+- Solo sesión web (la API JWT se eliminó el 2026-11-27: permitía registrarse como admin)
 - Tailwind CSS v3 compilado localmente → `public/css/crm.css` (config en `tailwind.config.cjs`). **NO** usar el Play CDN: fallaba en redes WiFi lentas/filtradas
 - Base de datos: MySQL
 
@@ -87,8 +87,16 @@ app/Modules/
 ```bash
 php artisan test
 ```
-- 59 tests, 154 assertions (corren en SQLite: `my-history` usa TIMESTAMPDIFF de MySQL y no se puede abrir en tests)
+- 115 tests (SQLite en memoria). CI: `.github/workflows/tests.yml` (tests + composer audit en cada push)
 - Archivos: AuthTest, UserManagementTest, RoleMiddlewareTest, AttendanceTest, TimeTrackingTest, ProfileTest, ExampleTest
+
+## Tareas programadas
+- `routes/console.php`: `backup:database` (03:00, 30 días en `storage/app/backups`) y `maintenance:prune` (03:30)
+- Requieren cron en hPanel: `/usr/bin/php .../reversso-crm/artisan schedule:run` cada minuto
+
+## Historial y caché
+- Todo cambio a jornadas/viajes se registra con `App\Common\Audit\Audit::record()` (tabla `audits`, con motivo en correcciones del admin)
+- El caché de horas extra se invalida solo vía `UserAttendanceObserver` (no llamar `clearCacheForUser` a mano)
 
 ## Deploy
 - Repositorio en GitHub
