@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/require-work-branch.py\"",
+            "statusMessage": "Verificando rama de trabajo..."
+          }
+        ]
+      }
+    ]
+  }
+}
