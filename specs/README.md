@@ -23,3 +23,4 @@ Una spec por requerimiento: **qué** se construye y **cómo se sabe que quedó b
 | Spec | Estado |
 |---|---|
 | [Catálogo de vehículos](2026-11-27-catalogo-vehiculos.md) | Hecha |
+| [Excel de horas para contabilidad](2026-11-27-reporte-excel-contabilidad.md) | Hecha |
