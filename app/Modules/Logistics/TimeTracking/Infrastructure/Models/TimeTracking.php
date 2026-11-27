@@ -74,4 +74,10 @@ class TimeTracking extends Model
     {
         return $this->belongsTo(User::class, 'user_id');
     }
+
+    /** Admin que aprobó (approved_by > 0). */
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
 }

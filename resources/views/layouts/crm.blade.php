@@ -62,6 +62,12 @@
                     class="{{ request()->routeIs('logistics.*') ? 'bg-reversso text-white' : 'text-white hover:bg-white/10' }} flex items-center px-4 py-3 rounded-2xl transition-all"
                 >
                     <span class="font-black text-xs uppercase tracking-widest italic">Logística</span>
+                    @if(!empty($adminPending) && ($adminPending['trips_pending'] + $adminPending['shifts_stale']) > 0)
+                        <span class="ml-auto min-w-[22px] h-[22px] px-1.5 rounded-full {{ $adminPending['shifts_stale'] ? 'bg-red-600' : 'bg-white text-gray-900' }} text-[11px] font-black flex items-center justify-center"
+                              title="{{ $adminPending['trips_pending'] }} viajes por aprobar · {{ $adminPending['shifts_stale'] }} jornadas abiertas hace más de 12 h">
+                            {{ $adminPending['trips_pending'] + $adminPending['shifts_stale'] }}
+                        </span>
+                    @endif
                 </a>
             @endif
 

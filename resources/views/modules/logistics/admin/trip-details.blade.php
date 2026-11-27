@@ -36,6 +36,24 @@
         </div>
     </div>
 
+    @if(count($alerts))
+        <div class="mb-6 p-5 bg-red-50 border border-red-100 rounded-[28px]">
+            <p class="text-[10px] font-black text-red-700 uppercase tracking-widest mb-2">Revisar antes de aprobar</p>
+            <ul class="space-y-1">
+                @foreach($alerts as $a)
+                    <li class="text-xs text-red-800"><span class="font-black">⚠ {{ $a['label'] }}:</span> {{ $a['detail'] }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    @if($trip->approved_at && (int) $trip->approved_by > 0)
+        <p class="mb-6 text-xs text-gray-500">
+            Aprobado por <span class="font-black text-gray-900">{{ $trip->approver->name ?? '—' }}</span>
+            el {{ $trip->approved_at->format('d/m/Y H:i') }}.
+        </p>
+    @endif
+
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
         {{-- COLUMNA IZQUIERDA: Info Conductor y Tiempos --}}
         <div class="md:col-span-1 space-y-6">
@@ -133,6 +151,8 @@
                     {{ $trip->observations ?? 'El conductor no registró observaciones adicionales para este trayecto.' }}
                 </div>
             </div>
+
+            @include('modules.logistics.admin._audit-history', ['history' => $history])
 
             {{-- BOTONES DE ACCIÓN ADMINISTRATIVA --}}
             <div class="flex flex-col md:flex-row justify-end gap-4 pt-4">
