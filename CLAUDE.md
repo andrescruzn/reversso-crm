@@ -13,11 +13,10 @@
 ```
 app/Modules/
 ├── Users/                          # Gestión de usuarios y autenticación
-│   ├── Domain/                     # Interfaces (UserRepositoryInterface)
-│   ├── Infrastructure/             # Modelos, Repositorios, Services
+│   ├── Application/                # Actions, DTOs, Services
+│   ├── Infrastructure/             # Modelos
 │   └── Presentation/Http/Controllers/
 │       ├── AuthController.php      # Login web (session)
-│       ├── ApiAuthController.php   # Login API (JWT)
 │       ├── UserController.php      # CRUD usuarios (admin)
 │       └── ProfileController.php   # Perfil (todos los roles)
 │
@@ -57,7 +56,7 @@ app/Modules/
 ## Archivos Clave
 | Archivo | Qué hace |
 |---------|----------|
-| `bootstrap/app.php` | Rutas API + handler TokenMismatchException |
+| `bootstrap/app.php` | Middleware (`active`, `role`) + handler del 419 (sesión vencida) |
 | `routes/web.php` | Todas las rutas web |
 | `resources/views/layouts/crm.blade.php` | Layout principal, sidebar, session expiration JS |
 | `resources/views/auth/login.blade.php` | Login standalone (tiene su propio Tailwind config) |
@@ -80,8 +79,8 @@ app/Modules/
 
 ## Performance
 - `OvertimeCalculatorService`: algoritmo segment-based (no minuto a minuto)
-- Cache: `Cache::remember()` con 10min TTL, key `overtime:{userId}:{start}:{end}`
-- Cache se invalida en check-in/check-out via `clearCacheForUser()`
+- Cache: `Cache::remember()` con 10 min TTL, key con prefijo `overtime_v2` y versión por usuario
+- Cache se invalida solo vía `UserAttendanceObserver`
 
 ## Tests
 ```bash
@@ -103,6 +102,21 @@ php artisan test
 - Hosting en Hostinger (deploy via SSH + `git pull origin main`)
 - Después de deploy: `php artisan view:clear && php artisan cache:clear`
 - Si cambiaron vistas: correr `npm run build:css` ANTES de commitear/desplegar
+
+## Cómo trabajar (skills en `.claude/skills/` — leer solo cuando la tarea lo pida)
+
+| Skill | Cuándo |
+|---|---|
+| `git-flow` | Antes de editar (rama desde `main`), commits, merge `--no-ff`, push (solo con confirmación) |
+| `architecture-principles` | Diseñar o mover lógica: SOLID, DRY, Screaming Architecture |
+| `code-organization` | Decidir en qué capa/carpeta va algo y sus dependencias |
+| `design-patterns` | Repository, ServiceResult, Action, Observer, View Composer, Audit |
+| `specs-requerimientos` | Funcionalidad nueva o cambio de regla de negocio → spec en `specs/` antes del código |
+| `revision-solid-dry` | Antes de cerrar una rama |
+| `documentation-standards` | Comentarios y resumen obligatorio al cerrar una tarea |
+
+- Hook `require-work-branch.py` bloquea editar en `main` (escape: `CLAUDE_ALLOW_DIRECT=1`, solo si el usuario lo pide).
+- Documentos: `specs/` (requerimientos), `docs/decisiones/` (ADR), `docs/arquitectura/`, `docs/guias/`, `docs/operacion/`.
 
 ## Gotchas
 - Campo login "remember" debe llamarse `remember` (no `remember-me`) para Laravel

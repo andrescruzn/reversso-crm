@@ -85,3 +85,53 @@ gunzip -c storage/app/backups/db-AAAA-MM-DD_HHMMSS.sql.gz | mysql -u USUARIO -p 
 
 - GitHub Actions (`.github/workflows/tests.yml`) corre los tests y `composer audit` en cada push.
 - `composer.json` fija la plataforma en PHP 8.2.36 (la del servidor), así `composer update` no instala versiones incompatibles.
+
+## Cómo trabajamos
+
+### Principios
+
+Código organizado por módulos de negocio (`app/Modules`) con **SOLID** y **DRY**: cada clase tiene una sola responsabilidad y cada regla de negocio vive en un solo lugar (constantes del modelo, `config/`, `app/Common`). Detalle y ejemplos en `.claude/skills/architecture-principles` y `code-organization`.
+
+### Flujo de un cambio
+
+1. **Spec** (si cambia el comportamiento): copiar `specs/_plantilla.md`, llenarla y aprobarla.
+2. **Rama** desde `main` — nunca se edita `main` directo:
+   ```bash
+   git checkout main && git pull
+   git checkout -b feature/<slug>     # o hotfix/<slug> si es urgente en producción
+   ```
+3. **Código + tests.** Commits pequeños con formato `tipo(ámbito): descripción` (`feat`, `fix`, `refactor`, `test`, `docs`, `chore`).
+4. **Antes de cerrar:**
+   ```bash
+   php artisan test
+   npm run build:css                  # si cambiaron clases en vistas
+   ```
+   y la lista de `.claude/skills/revision-solid-dry`.
+5. **Integrar** a `main` con merge explícito y borrar la rama:
+   ```bash
+   git checkout main
+   git merge --no-ff feature/<slug>
+   git branch -d feature/<slug>
+   ```
+6. **Subir a GitHub:** `git push origin main`. Requiere un token de GitHub con permisos `repo` y `workflow`. El CI corre los tests y `composer audit`.
+7. **Desplegar** en Hostinger (sección *Despliegue* arriba) si hay que publicar.
+
+### Dónde va cada cosa
+
+| Qué | Dónde |
+|---|---|
+| Requerimientos (qué se construye y cómo se valida) | `specs/` |
+| Decisiones técnicas (por qué es así) | `docs/decisiones/` |
+| Cómo está armado el sistema | `docs/arquitectura/` |
+| Cómo hacer una tarea | `docs/guias/` |
+| Producción: respaldos, incidentes | `docs/operacion/` |
+| Reglas para Claude Code | `CLAUDE.md`, `.claude/skills/`, `.claude/commands/` |
+
+**Nunca** subir a git: `.env`, contraseñas, tokens, respaldos (`storage/app/backups`).
+
+### Claude Code
+
+- `CLAUDE.md`: reglas del proyecto.
+- `.claude/skills/`: `architecture-principles`, `code-organization`, `design-patterns`, `git-flow`, `specs-requerimientos`, `revision-solid-dry`, `documentation-standards`.
+- `.claude/commands/`: `/deploy`, `/test`, `/new-module`, `/db-check`, `/debug-overtime`, `/clear-cache`, `/update-memory`.
+- Hook `.claude/hooks/require-work-branch.py`: bloquea editar archivos estando en `main`. Para saltarlo, solo si se pide explícitamente: `CLAUDE_ALLOW_DIRECT=1`.
