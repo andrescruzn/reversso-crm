@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Logistics\Presentation\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance;
 use App\Modules\Logistics\Fleet\Application\Services\VehicleOdometerService;
 use App\Modules\Logistics\Fleet\Infrastructure\Models\Vehicle;
 use App\Modules\Logistics\Overtime\Application\Services\OvertimeCalculatorService;
@@ -13,7 +14,6 @@ use App\Modules\Logistics\TimeTracking\Infrastructure\Models\TimeTracking;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -38,7 +38,7 @@ class DashboardController extends Controller
         // ✅ Conductor (y futuros roles operativos): ve asistencia
         return view('crm.home', [
             'user'             => $user,
-            'activeAttendance' => $this->getActiveAttendance(),
+            'activeAttendance' => UserAttendance::activeFor((int) $user->id),
         ]);
     }
 
@@ -98,20 +98,11 @@ class DashboardController extends Controller
             'trips'            => $trips,
             'filters'          => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
             'activeTracking'   => $this->trackingRepository->findActiveByUserId((int) $user->id),
-            'activeAttendance' => $this->getActiveAttendance(), // <- para bloquear "Iniciar viaje" si no hay jornada
+            'activeAttendance' => UserAttendance::activeFor((int) $user->id), // <- para bloquear "Iniciar viaje" si no hay jornada
             'metrics'          => $metrics,
             'locations'        => $locations,
             'vehicleOptions'   => $vehicleOptions,
         ]);
-    }
-
-    private function getActiveAttendance(): ?object
-    {
-        return DB::table('user_attendance')
-            ->where('user_id', Auth::id())
-            ->whereNull('check_out')
-            ->whereNull('deleted_at')
-            ->first();
     }
 
     /**

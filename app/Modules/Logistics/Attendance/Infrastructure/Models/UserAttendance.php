@@ -58,6 +58,15 @@ class UserAttendance extends Model
     }
 
     /**
+     * Jornada abierta (sin salida) del conductor, o null. Fuente única para
+     * el panel, iniciar viaje y marcar entrada/salida.
+     */
+    public static function activeFor(int $userId): ?self
+    {
+        return static::where('user_id', $userId)->whereNull('check_out')->latest('check_in')->first();
+    }
+
+    /**
      * ¿El rango [in, out) se cruza con otra jornada del usuario?
      * - Una jornada abierta (sin salida) cuenta como abierta hasta "ahora".
      * - Turnos seguidos (uno termina 12:00, otro empieza 12:00) NO se cruzan.
