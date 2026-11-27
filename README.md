@@ -1,303 +1,88 @@
-# 🚛 REVERSSO CRM - Sistema de Gestión Logística
+# Reversso CRM
 
-API REST para gestión de tracking de conductores y cálculo de nómina según legislación colombiana.
+Control de jornadas, viajes y horas extra de los conductores de Reversso (Colombia).
 
----
+- **Producción:** https://panel.reversso.com.co (Hostinger)
+- **Stack:** Laravel 12 · PHP 8.2 · MySQL/MariaDB · Blade + Tailwind CSS 3 (compilado)
+- **Roles:** `Administrador` y `Conductor`. Solo hay sesión web; no hay API.
 
-## 📋 CARACTERÍSTICAS
+## Qué hace
 
-✅ **Autenticación JWT** - Login seguro para Web y Mobile
-✅ **Gestión de Roles** - Admin y Conductor
-✅ **Time Tracking** - Registro de entrada/salida con odómetro
-✅ **Cálculo de Horas Extras** - Según legislación colombiana
-✅ **Aprobación Administrativa** - Workflow de aprobación
-✅ **API RESTful** - Endpoints estándar y documentados
-✅ **Arquitectura Limpia** - SOLID, DRY, Modular Monolith
+**Conductor (celular)**
+- Marca entrada y salida de la jornada. Si olvida la salida (> 18 h), el sistema le pide la hora real.
+- Inicia y termina viajes con placa, origen, destino y kilometraje. También puede registrar viajes y jornadas pasadas.
+- Edita sus jornadas de los últimos 7 días, y sus viajes mientras no estén aprobados.
 
----
+**Administrador**
+- Aprueba o desaprueba viajes, uno por uno o por lote. Antes de aprobar ve alertas: sin jornada, se cruza, km no cuadra, placa en uso.
+- Corrige, cierra o anula jornadas con un motivo obligatorio.
+- Ve el historial de cambios de cada jornada y de cada viaje (tabla `audits`).
+- Reporte de asistencia y horas extra, con exportación a CSV.
 
-## 🛠️ TECNOLOGÍAS
+## Horas extra (`app/Modules/Logistics/Overtime`)
 
-- **Backend**: Laravel 11 + PHP 8.2+
-- **Base de Datos**: MySQL 8.0+ / PostgreSQL
-- **Autenticación**: JWT (tymon/jwt-auth)
-- **Estándares**: PSR-12, PHPStan Level 8
+- Es **extra** lo que pase de **8 h en el turno** o del **límite semanal** de la Ley 2101 (47 → 46 → 44 → 42 h), lo que ocurra primero.
+- La semana es ISO (lunes a domingo). El turno no se reinicia a medianoche.
+- **Nocturno:** 19:00–06:00 desde el 25 dic 2025 (antes 21:00).
+- **Festivos de Colombia:** se calculan solos (`ColombianHolidays`). Domingos y festivos también generan extra.
+- La configuración está en `config/overtime.php`.
+- Tests: `tests/Unit/OvertimeCalculatorServiceTest.php`.
 
----
-
-## 🚀 INSTALACIÓN RÁPIDA
-
-### Opción 1: Script Automático (Recomendado)
-
-#### Windows:
-
-```bash
-install.bat
-```
-
-#### Linux/Mac:
+## Desarrollo local
 
 ```bash
-chmod +x install.sh
-./install.sh
-```
-
-### Opción 2: Manual
-
-```bash
-# 1. Clonar repositorio
-git clone https://github.com/tu-usuario/reversso-crm.git
-cd reversso-crm
-
-# 2. Instalar dependencias
 composer install
-
-# 3. Configurar .env
-cp .env.example .env
-# Edita .env con tus credenciales de BD
-
-# 4. Generar claves
-php artisan key:generate
-php artisan jwt:secret
-
-# 5. Migrar base de datos
-php artisan migrate
-
-# 6. Crear datos iniciales
-php artisan db:seed --class=RoleSeeder
-
-# 7. Iniciar servidor
+cp .env.example .env && php artisan key:generate   # ajustar DB_*
+php artisan migrate --seed                          # usuarios de prueba: database/seeders/AdminUserSeeder.php
 php artisan serve
-```
-
----
-
-## 📁 ESTRUCTURA DEL PROYECTO
-
-```
-reversso-crm/
-├── app/
-│   ├── Common/                    # Código compartido
-│   │   ├── Enums/                 # ErrorCode, UserRole, TrackingStatus
-│   │   ├── Http/Responses/        # ApiResponse
-│   │   └── Services/              # ServiceResult
-│   │
-│   └── Modules/                   # Módulos de negocio
-│       ├── Users/                 # Gestión de usuarios
-│       └── Logistics/             # Logística (sub-modularizado)
-│           ├── TimeTracking/      # Registro de horas
-│           ├── Overtime/          # Cálculo de extras
-│           └── Reports/           # Reportes administrativos
-│
-├── database/migrations/           # Migraciones de BD
-├── routes/api.php                 # Rutas de la API
-└── tests/                         # Tests unitarios e integración
-```
-
----
-
-## 🔐 CONFIGURACIÓN DE BASE DE DATOS
-
-### MySQL:
-
-```env
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=reversso_crm
-DB_USERNAME=root
-DB_PASSWORD=tu_contraseña
-```
-
-### PostgreSQL:
-
-```env
-DB_CONNECTION=pgsql
-DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_DATABASE=reversso_crm
-DB_USERNAME=postgres
-DB_PASSWORD=tu_contraseña
-```
-
----
-
-## 📡 ENDPOINTS DE LA API
-
-### Autenticación
-
-```
-POST   /api/v1/auth/register      Registrar usuario
-POST   /api/v1/auth/login         Login (obtener JWT)
-POST   /api/v1/auth/logout        Logout (invalidar JWT)
-POST   /api/v1/auth/refresh       Renovar JWT
-GET    /api/v1/auth/me            Usuario autenticado
-```
-
-### Health Check
-
-```
-GET    /api/v1/health             Estado del sistema
-```
-
----
-
-## 🧪 PRUEBAS DE LA API
-
-### 1. Health Check:
-
-```bash
-curl http://127.0.0.1:8000/api/v1/health
-```
-
-### 2. Registrar Usuario:
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Admin Test",
-    "email": "admin@reversso.com",
-    "password": "password123",
-    "password_confirmation": "password123"
-  }'
-```
-
-### 3. Login:
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email": "admin@reversso.com",
-    "password": "password123"
-  }'
-```
-
-Respuesta:
-
-```json
-{
-    "msg": "Login exitoso",
-    "errorCode": 0,
-    "data": {
-        "user": {
-            "id": 1,
-            "name": "Admin Test",
-            "email": "admin@reversso.com",
-            "roles": []
-        },
-        "access_token": "eyJ0eXAiOiJKV1QiLCJhbGc...",
-        "token_type": "bearer",
-        "expires_in": 3600
-    }
-}
-```
-
-### 4. Usar Token en Peticiones:
-
-```bash
-curl -X GET http://127.0.0.1:8000/api/v1/auth/me \
-  -H "Authorization: Bearer TU_TOKEN_AQUI"
-```
-
----
-
-## 📚 DOCUMENTACIÓN ADICIONAL
-
-- `INSTALACION.md` - Guía detallada de instalación
-- `ARQUITECTURA.md` - Documentación de arquitectura
-- Postman Collection - [Próximamente]
-
----
-
-## 🛠️ COMANDOS ÚTILES
-
-```bash
-# Ver rutas disponibles
-php artisan route:list
-
-# Limpiar caché
-php artisan cache:clear
-php artisan config:clear
-
-# Formatear código (Laravel Pint)
-./vendor/bin/pint
-
-# Análisis estático (PHPStan)
-./vendor/bin/phpstan analyse
-
-# Tests
 php artisan test
 ```
 
----
+### Estilos (Tailwind)
 
-## 📊 BASE DE DATOS
+Los estilos se compilan a `public/css/crm.css`, y **ese archivo se sube a git** porque el servidor no compila. Después de agregar o cambiar clases en las vistas:
 
-### Tablas Principales:
-
-- `users` - Usuarios del sistema
-- `roles` - Roles (admin, conductor)
-- `role_user` - Relación usuarios-roles
-- `time_tracking` - Registros de tiempo
-
-### Diagrama ER:
-
-```
-users (1) ←→ (N) role_user (N) ←→ (1) roles
-users (1) ←→ (N) time_tracking
+```bash
+npm run build:css
 ```
 
----
+No uses el CDN de Tailwind: la app se veía rota en redes WiFi lentas o filtradas.
 
-## 🇨🇴 LEGISLACIÓN COLOMBIANA
+## Despliegue (Hostinger)
 
-El sistema calcula horas extras según normativa vigente:
+1. Corre `php artisan test` y `npm run build:css` si cambiaron vistas.
+2. Haz commit y `git push` a `main`.
+3. Por SSH en el servidor:
+   ```bash
+   cd ~/domains/reversso.com.co/public_html/reversso-crm
+   git pull origin main
+   composer install --no-dev --optimize-autoloader
+   php artisan migrate --force
+   php artisan optimize:clear
+   ```
 
-- **Jornada ordinaria**: 47 horas semanales
-- **Nocturno** (21:00-06:00): +35%
-- **Dominical/Festivo**: +75%
-- **Extra diurna**: +25%
-- **Extra nocturna**: +75%
-- **Extra dominical diurna**: +100%
-- **Extra dominical nocturna**: +150%
+`.env` de producción: `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, `SESSION_LIFETIME=720`, `LOG_STACK=daily`, `LOG_LEVEL=warning`.
 
----
+## Tareas programadas
 
-## 🤝 CONTRIBUIR
+Definidas en `routes/console.php`. Necesitan **un** cron en hPanel (Avanzado → Cron Jobs) que corra cada minuto:
 
-1. Fork el proyecto
-2. Crea una rama (`git checkout -b feature/nueva-funcionalidad`)
-3. Commit cambios (`git commit -am 'Agregar nueva funcionalidad'`)
-4. Push a la rama (`git push origin feature/nueva-funcionalidad`)
-5. Crear Pull Request
+```
+/usr/bin/php /home/u503639398/domains/reversso.com.co/public_html/reversso-crm/artisan schedule:run
+```
 
----
+| Hora  | Comando              | Qué hace                                                        |
+|-------|----------------------|-----------------------------------------------------------------|
+| 03:00 | `backup:database`    | Respaldo de la base de datos en `storage/app/backups` (30 días) |
+| 03:30 | `maintenance:prune`  | Borra caché vencido y sesiones viejas                           |
 
-## 📝 LICENCIA
+**Restaurar un respaldo:**
 
-Propietario: Reversso  
-Uso interno únicamente
+```bash
+gunzip -c storage/app/backups/db-AAAA-MM-DD_HHMMSS.sql.gz | mysql -u USUARIO -p BASE
+```
 
----
+## Calidad
 
-## 👥 EQUIPO
-
-- **Arquitectura**: Claude (Anthropic)
-- **Desarrollo**: [Tu nombre]
-- **QA**: [Pendiente]
-
----
-
-## 📞 SOPORTE
-
-- Email: soporte@reversso.com
-- Docs: https://docs.reversso.com
-- Issues: GitHub Issues
-
----
-
-**Versión**: 1.0.0  
-**Fecha**: Febrero 2026  
-**Estado**: ✅ Producción
+- GitHub Actions (`.github/workflows/tests.yml`) corre los tests y `composer audit` en cada push.
+- `composer.json` fija la plataforma en PHP 8.2.36 (la del servidor), así `composer update` no instala versiones incompatibles.

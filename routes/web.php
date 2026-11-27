@@ -108,7 +108,6 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::middleware(['role:Conductor'])->group(function () {
             Route::post('/start', [TimeTrackingController::class, 'start'])->name('start');
             Route::post('/end', [TimeTrackingController::class, 'end'])->name('end');
-            Route::get('/history', [TimeTrackingController::class, 'history'])->name('history');
             Route::post('/manual-trip', [TimeTrackingController::class, 'manualTrip'])->name('manual-trip');
             Route::delete('/manual-trip/{id}', [TimeTrackingController::class, 'deleteManualTrip'])->name('manual-trip.delete');
             Route::put('/my-trip/{id}', [TimeTrackingController::class, 'updateTrip'])->whereNumber('id')->name('my-trip.update');

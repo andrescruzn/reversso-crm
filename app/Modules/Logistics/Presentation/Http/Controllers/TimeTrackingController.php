@@ -46,6 +46,7 @@ class TimeTrackingController extends Controller
             ->where('user_id', Auth::id())
             ->where('status', 'active')
             ->whereNull('check_out')
+            ->whereNull('deleted_at')
             ->exists();
 
         if (!$activeAttendance) {
@@ -325,25 +326,5 @@ class TimeTrackingController extends Controller
         $trip->delete();
 
         return redirect()->back()->with('success', 'Viaje eliminado correctamente.');
-    }
-
-    /**
-     * Historial de viajes del usuario.
-     */
-    public function history(Request $request): View
-    {
-        $userId = Auth::id();
-        $dateFilter = $request->get('date', Carbon::now('America/Bogota')->toDateString());
-
-        $trips = TimeTracking::where('user_id', $userId)
-            ->whereDate('start_time', $dateFilter)
-            ->orderBy('start_time', 'desc')
-            ->get();
-
-        return view('modules.logistics.history', [
-            'trips'      => $trips,
-            'dateFilter' => $dateFilter,
-            'user'       => Auth::user(),
-        ]);
     }
 }

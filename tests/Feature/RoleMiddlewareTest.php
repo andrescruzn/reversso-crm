@@ -67,15 +67,15 @@ class RoleMiddlewareTest extends TestCase
     {
         $conductor = $this->makeUser('conductor');
 
-        // Conductor can access logistics history
-        $this->actingAs($conductor)->get(route('logistics.history'))->assertStatus(200);
+        // Conductor can access his own attendance history
+        $this->actingAs($conductor)->get(route('attendance.my-history'))->assertStatus(200);
     }
 
     public function test_admin_cannot_access_conductor_only_routes(): void
     {
         $admin = $this->makeUser('admin');
 
-        $this->actingAs($admin)->get(route('logistics.history'))->assertRedirect(route('dashboard'));
+        $this->actingAs($admin)->get(route('attendance.my-history'))->assertRedirect(route('dashboard'));
     }
 
     public function test_guest_is_redirected_to_login(): void

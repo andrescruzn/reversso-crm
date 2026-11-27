@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Logistics\Attendance\Infrastructure\Models;
 
+use App\Modules\Logistics\Attendance\Infrastructure\Observers\UserAttendanceObserver;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+#[ObservedBy(UserAttendanceObserver::class)]
 class UserAttendance extends Model
 {
     use SoftDeletes;

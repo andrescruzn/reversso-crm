@@ -40,13 +40,10 @@ class LogisticsAdminController extends Controller
             // ================================================================
             // 2) RANGO DE FECHAS (por end_time)
             // ================================================================
-            $fromDate = $fromDateStr
-                ? Carbon::parse($fromDateStr)->startOfDay()
-                : Carbon::today('America/Bogota')->startOfMonth(); // por defecto: mes actual
+            // Fechas inválidas en la URL → valores por defecto (no error 500)
+            $fromDate = \App\Common\Support\DateInput::startOfDay($fromDateStr, Carbon::today('America/Bogota')->startOfMonth());
 
-            $toDate = $toDateStr
-                ? Carbon::parse($toDateStr)->endOfDay()
-                : Carbon::today('America/Bogota')->endOfDay();
+            $toDate = \App\Common\Support\DateInput::endOfDay($toDateStr, Carbon::today('America/Bogota'));
 
             // ================================================================
             // 3) LISTA DE CONDUCTORES ACTIVOS
@@ -93,18 +90,20 @@ class LogisticsAdminController extends Controller
             $checkInTimes = $onlyAttendance->pluck('start_time', 'user_id')->toArray();
             $attendanceUserIds = array_keys($checkInTimes);
 
+            // Último destino de cada uno desde su entrada: UNA consulta para todos
             $lastDestinations = [];
             if (!empty($attendanceUserIds)) {
-                foreach ($attendanceUserIds as $uid) {
-                    $dest = DB::table('time_tracking')
-                        ->where('user_id', $uid)
-                        ->whereNotNull('end_time')
-                        ->where('end_time', '>=', $checkInTimes[$uid])
-                        ->orderByDesc('end_time')
-                        ->value('destination');
+                $recentTrips = DB::table('time_tracking')
+                    ->whereIn('user_id', $attendanceUserIds)
+                    ->whereNull('deleted_at')
+                    ->whereNotNull('end_time')
+                    ->where('end_time', '>=', min($checkInTimes))
+                    ->orderByDesc('end_time')
+                    ->get(['user_id', 'end_time', 'destination']);
 
-                    if ($dest !== null) {
-                        $lastDestinations[$uid] = $dest;
+                foreach ($recentTrips as $t) {
+                    if (!isset($lastDestinations[$t->user_id]) && $t->end_time >= $checkInTimes[$t->user_id]) {
+                        $lastDestinations[$t->user_id] = $t->destination;
                     }
                 }
             }
@@ -293,13 +292,11 @@ class LogisticsAdminController extends Controller
         $fromDateStr = $request->get('from');
         $toDateStr = $request->get('to');
 
-        $fromDate = $fromDateStr
-            ? Carbon::parse($fromDateStr)->startOfDay()
-            : Carbon::today('America/Bogota')->startOfMonth(); // por defecto: mes actual
+        // Fechas inválidas en la URL → valores por defecto (no error 500)
 
-        $toDate = $toDateStr
-            ? Carbon::parse($toDateStr)->endOfDay()
-            : Carbon::today('America/Bogota')->endOfDay();
+        $fromDate = \App\Common\Support\DateInput::startOfDay($fromDateStr, Carbon::today('America/Bogota')->startOfMonth());
+
+        $toDate = \App\Common\Support\DateInput::endOfDay($toDateStr, Carbon::today('America/Bogota'));
 
         $query = TimeTracking::with('user')
             ->whereNotNull('end_time')
