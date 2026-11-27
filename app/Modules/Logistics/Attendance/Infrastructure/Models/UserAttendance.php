@@ -37,6 +37,11 @@ class UserAttendance extends Model
     public const EDIT_WINDOW_DAYS = 7;
 
     /**
+     * Duración máxima de una jornada registrada o corregida a mano.
+     */
+    public const MAX_SHIFT_HOURS = 18;
+
+    /**
      * Fecha mínima (inicio de día) que el conductor puede tocar.
      */
     public static function editWindowStart(): \Illuminate\Support\Carbon

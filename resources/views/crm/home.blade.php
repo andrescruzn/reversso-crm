@@ -79,7 +79,32 @@
 
                 {{-- ✅ BOTÓN: en móvil SIEMPRE full width, con mejor padding --}}
                 <div class="mt-5 md:mt-0 md:absolute md:top-10 md:right-10">
-                    @if($activeAttendance)
+                    @php
+                        $maxShiftHours = \App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance::MAX_SHIFT_HOURS;
+                        $staleShift = $activeAttendance
+                            && \Carbon\Carbon::parse($activeAttendance->check_in)->diffInMinutes(now()) / 60 > $maxShiftHours;
+                    @endphp
+
+                    @if($activeAttendance && $staleShift)
+                        {{-- Jornada olvidada abierta: pedir la hora real de salida --}}
+                        <form action="{{ route('attendance.checkout') }}" method="POST" class="w-full md:w-80 bg-white rounded-2xl p-5 text-left">
+                            @csrf
+                            <p class="text-xs font-black text-red-600 uppercase tracking-widest mb-1">¿Olvidaste marcar salida?</p>
+                            <p class="text-xs text-gray-600 mb-4">
+                                Tu jornada lleva más de {{ $maxShiftHours }} h abierta. Indica a qué hora saliste realmente
+                                (máximo {{ $maxShiftHours }} h después de la entrada).
+                            </p>
+                            <input type="datetime-local" name="check_out_at" required
+                                   value="{{ old('check_out_at') }}"
+                                   min="{{ \Carbon\Carbon::parse($activeAttendance->check_in)->format('Y-m-d\TH:i') }}"
+                                   max="{{ \Carbon\Carbon::parse($activeAttendance->check_in)->addHours($maxShiftHours)->format('Y-m-d\TH:i') }}"
+                                   class="w-full bg-gray-50 border-none rounded-2xl p-4 text-sm font-bold text-gray-900 focus:ring-2 focus:ring-reversso outline-none mb-3">
+                            <button type="submit"
+                                    class="w-full bg-red-600 hover:bg-red-700 text-white px-6 py-4 rounded-2xl font-black uppercase text-xs tracking-widest transition-all">
+                                Cerrar jornada a esa hora
+                            </button>
+                        </form>
+                    @elseif($activeAttendance)
                         <form action="{{ route('attendance.checkout') }}" method="POST" class="w-full md:w-auto">
                             @csrf
                             <button

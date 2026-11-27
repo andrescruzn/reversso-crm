@@ -115,7 +115,7 @@
                 @forelse($inPlant as $plant)
                 <tr>
                     <td class="px-8 py-4 text-xs font-black text-gray-600 uppercase">{{ $plant->user_name }}</td>
-                    <td class="px-8 py-4 text-[10px] font-bold text-gray-400 uppercase italic">Entrada: {{ \Carbon\Carbon::parse($plant->start_time)->format('H:i') }}</td>
+                    <td class="px-8 py-4 text-[10px] font-bold text-gray-400 uppercase italic">@php $__in = \Carbon\Carbon::parse($plant->start_time); $__h = (int) floor($__in->diffInMinutes(now()) / 60); @endphpEntrada: {{ $__in->isToday() ? $__in->format('H:i') : $__in->translatedFormat('d M H:i') }}@if($__h >= 12) <span class="ml-1 not-italic px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-black" title="Posible jornada olvidada sin marcar salida">Abierta hace {{ $__h }} h</span>@endif</td>
                     <td class="px-8 py-4 text-right font-bold text-gray-400 uppercase text-[9px]">En Planta</td>
                 </tr>
                 @empty
@@ -132,7 +132,7 @@
             <div class="p-5 flex justify-between items-center">
                 <div>
                     <p class="text-xs font-black text-gray-600 uppercase">{{ $plant->user_name }}</p>
-                    <p class="text-[10px] font-bold text-gray-400 uppercase italic mt-1">Entrada: {{ \Carbon\Carbon::parse($plant->start_time)->format('H:i') }}</p>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase italic mt-1">@php $__in = \Carbon\Carbon::parse($plant->start_time); $__h = (int) floor($__in->diffInMinutes(now()) / 60); @endphpEntrada: {{ $__in->isToday() ? $__in->format('H:i') : $__in->translatedFormat('d M H:i') }}@if($__h >= 12) <span class="ml-1 not-italic px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-black" title="Posible jornada olvidada sin marcar salida">Abierta hace {{ $__h }} h</span>@endif</p>
                 </div>
                 <span class="font-bold text-gray-400 uppercase text-[9px]">En Planta</span>
             </div>
@@ -154,7 +154,7 @@
                 @forelse($outOfBase as $outside)
                 <tr>
                     <td class="px-8 py-4 text-xs font-black text-gray-600 uppercase">{{ $outside->user_name }}</td>
-                    <td class="px-8 py-4 text-[10px] font-bold text-gray-400 uppercase italic">Entrada: {{ \Carbon\Carbon::parse($outside->start_time)->format('H:i') }}</td>
+                    <td class="px-8 py-4 text-[10px] font-bold text-gray-400 uppercase italic">@php $__in = \Carbon\Carbon::parse($outside->start_time); $__h = (int) floor($__in->diffInMinutes(now()) / 60); @endphpEntrada: {{ $__in->isToday() ? $__in->format('H:i') : $__in->translatedFormat('d M H:i') }}@if($__h >= 12) <span class="ml-1 not-italic px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-black" title="Posible jornada olvidada sin marcar salida">Abierta hace {{ $__h }} h</span>@endif</td>
                     <td class="px-8 py-4 text-right font-bold text-blue-500 uppercase text-[9px]">Fuera de Base</td>
                 </tr>
                 @empty
@@ -171,7 +171,7 @@
             <div class="p-5 flex justify-between items-center">
                 <div>
                     <p class="text-xs font-black text-gray-600 uppercase">{{ $outside->user_name }}</p>
-                    <p class="text-[10px] font-bold text-gray-400 uppercase italic mt-1">Entrada: {{ \Carbon\Carbon::parse($outside->start_time)->format('H:i') }}</p>
+                    <p class="text-[10px] font-bold text-gray-400 uppercase italic mt-1">@php $__in = \Carbon\Carbon::parse($outside->start_time); $__h = (int) floor($__in->diffInMinutes(now()) / 60); @endphpEntrada: {{ $__in->isToday() ? $__in->format('H:i') : $__in->translatedFormat('d M H:i') }}@if($__h >= 12) <span class="ml-1 not-italic px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-black" title="Posible jornada olvidada sin marcar salida">Abierta hace {{ $__h }} h</span>@endif</p>
                 </div>
                 <span class="font-bold text-blue-500 uppercase text-[9px]">Fuera de Base</span>
             </div>
@@ -233,7 +233,7 @@
                                     <input type="hidden" name="status" value="{{ $filters['status'] }}">
                                     <input type="hidden" name="search" value="{{ $search }}">
                                     <input type="hidden" name="trips_page" value="{{ $currentPage }}">
-                                    <button type="submit" class="bg-red-500 text-white px-4 py-1.5 rounded-xl text-[9px] font-black uppercase shadow-md active:scale-95">Desaprobar</button>
+                                    <button type="submit" class="bg-red-500 text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase shadow-md active:scale-95">Desaprobar</button>
                                 </form>
                                 @endif
 
@@ -245,7 +245,7 @@
                                     <input type="hidden" name="status" value="{{ $filters['status'] }}">
                                     <input type="hidden" name="search" value="{{ $search }}">
                                     <input type="hidden" name="trips_page" value="{{ $currentPage }}">
-                                    <button type="submit" class="bg-green-500 text-white px-4 py-1.5 rounded-xl text-[9px] font-black uppercase shadow-md active:scale-95">Aprobar</button>
+                                    <button type="submit" class="bg-green-500 text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase shadow-md active:scale-95">Aprobar</button>
                                 </form>
                                 @endif
                             </div>
@@ -287,7 +287,7 @@
 
                 {{-- Acciones --}}
                 <div class="flex items-center gap-2">
-                    <a href="{{ route('logistics.trip.show', $trip->id) }}" class="text-[9px] font-black text-gray-900 border-b-2 border-reversso uppercase italic mr-auto">Detalle</a>
+                    <a href="{{ route('logistics.trip.show', $trip->id) }}" class="inline-flex items-center min-h-[44px] text-[11px] font-black text-gray-900 border-b-2 border-reversso uppercase italic mr-auto">Detalle</a>
 
                     @php $currentPage = $completedToday->currentPage(); @endphp
 
@@ -299,7 +299,7 @@
                         <input type="hidden" name="status" value="{{ $filters['status'] }}">
                         <input type="hidden" name="search" value="{{ $search }}">
                         <input type="hidden" name="trips_page" value="{{ $currentPage }}">
-                        <button type="submit" class="bg-red-500 text-white px-3.5 py-1.5 rounded-xl text-[9px] font-black uppercase shadow-md active:scale-95">Desaprobar</button>
+                        <button type="submit" class="min-h-[44px] bg-red-500 text-white px-4 rounded-xl text-[11px] font-black uppercase shadow-md active:scale-95">Desaprobar</button>
                     </form>
                     @endif
 
@@ -311,7 +311,7 @@
                         <input type="hidden" name="status" value="{{ $filters['status'] }}">
                         <input type="hidden" name="search" value="{{ $search }}">
                         <input type="hidden" name="trips_page" value="{{ $currentPage }}">
-                        <button type="submit" class="bg-green-500 text-white px-3.5 py-1.5 rounded-xl text-[9px] font-black uppercase shadow-md active:scale-95">Aprobar</button>
+                        <button type="submit" class="min-h-[44px] bg-green-500 text-white px-4 rounded-xl text-[11px] font-black uppercase shadow-md active:scale-95">Aprobar</button>
                     </form>
                     @endif
                 </div>

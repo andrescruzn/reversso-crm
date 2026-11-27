@@ -62,10 +62,12 @@ class LogisticsAdminController extends Controller
             // ================================================================
             // 5) PERSONAL CON ASISTENCIA ACTIVA (NO en ruta)
             // ================================================================
+            // TODAS las jornadas abiertas (no solo las de hoy): un turno nocturno
+            // o una jornada olvidada desde ayer también deben verse aquí.
             $onlyAttendance = DB::table('user_attendance')
                 ->join('users', 'users.id', '=', 'user_attendance.user_id')
-                ->whereDate('user_attendance.check_in', Carbon::today('America/Bogota')->toDateString())
                 ->whereNull('user_attendance.check_out')
+                ->whereNull('user_attendance.deleted_at')
                 ->whereNotIn('users.id', $idsInRoute)
                 ->when($search, function ($q) use ($search) {
                     $q->where('users.name', 'like', "%{$search}%");

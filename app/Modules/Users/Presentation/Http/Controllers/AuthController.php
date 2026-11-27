@@ -8,6 +8,8 @@ use App\Http\Controllers\Controller;
 use App\Modules\Users\Application\Services\AuthService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -20,12 +22,26 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
+        // Máx. 5 intentos fallidos por minuto por correo + IP
+        $throttleKey = Str::lower($credentials['email']) . '|' . $request->ip();
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return back()
+                ->withErrors(['email' => "Demasiados intentos. Espera {$seconds} segundos y vuelve a intentar."])
+                ->withInput($request->only('email', 'remember'));
+        }
+
         $result = $this->authService->login($credentials, $request->boolean('remember'));
 
         if ($result->isFailure()) {
-            return back()->withErrors(['email' => $result->message])->withInput();
+            RateLimiter::hit($throttleKey, 60);
+
+            return back()->withErrors(['email' => $result->message])->withInput($request->only('email', 'remember'));
         }
 
+        RateLimiter::clear($throttleKey);
         $request->session()->regenerate();
         return redirect()->intended(route('dashboard'));
     }

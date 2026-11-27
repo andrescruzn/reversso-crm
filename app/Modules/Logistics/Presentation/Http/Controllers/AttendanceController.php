@@ -164,14 +164,14 @@ final class AttendanceController extends Controller
             );
 
             $dailyPayload = is_array($dailyResult->data) ? $dailyResult->data : [];
-            $dailyMap = (array) ($dailyPayload['daily'] ?? []);
+            $byAttendance = (array) ($dailyPayload['by_attendance'] ?? []);
 
-            $transformedItems = collect($rawPaginator->items())->map(function ($item) use ($dailyMap) {
-                $day = Carbon::parse($item->check_in)->toDateString();
-
-                // Breakdown por día ya con contexto semanal
-                $breakdown = (isset($dailyMap[$day]) && is_array($dailyMap[$day]))
-                    ? $dailyMap[$day]
+            $transformedItems = collect($rawPaginator->items())->map(function ($item) use ($byAttendance) {
+                // Horas de ESTA jornada (con contexto semanal). Por id y no por fecha:
+                // dos jornadas el mismo día no se duplican y un turno nocturno no pierde
+                // las horas después de medianoche.
+                $breakdown = (isset($byAttendance[$item->id]) && is_array($byAttendance[$item->id]))
+                    ? $byAttendance[$item->id]
                     : [];
 
                 $totalHours = (float) ($breakdown['total_hours'] ?? 0);
@@ -256,6 +256,7 @@ final class AttendanceController extends Controller
         $query = UserAttendance::query()
             ->join('users', 'users.id', '=', 'user_attendance.user_id')
             ->select([
+                'user_attendance.id',
                 'user_attendance.user_id',
                 'user_attendance.check_in',
                 'user_attendance.check_out',
@@ -285,7 +286,7 @@ final class AttendanceController extends Controller
                 (string) $filters['to']
             );
             $payload = is_array($result->data) ? $result->data : [];
-            $dailyMaps[$userId] = (array) ($payload['daily'] ?? []);
+            $dailyMaps[$userId] = (array) ($payload['by_attendance'] ?? []);
         }
 
         $fileName = 'asistencia_' . now()->format('Ymd_His') . '.csv';
@@ -312,9 +313,9 @@ final class AttendanceController extends Controller
             foreach ($records as $row) {
                 $checkIn = Carbon::parse($row->check_in);
                 $checkOut = $row->check_out ? Carbon::parse($row->check_out) : null;
-                $day = $checkIn->toDateString();
 
-                $breakdown = $dailyMaps[$row->user_id][$day] ?? [];
+                // Horas de esta jornada (por id, no por fecha)
+                $breakdown = $dailyMaps[$row->user_id][$row->id] ?? [];
 
                 $regularHours = (float) (($breakdown['regular_day'] ?? 0) + ($breakdown['regular_night'] ?? 0));
 
@@ -413,17 +414,24 @@ final class AttendanceController extends Controller
     {
         $userId = (int) Auth::id();
 
+        $windowStart = UserAttendance::editWindowStart();
+
         $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
-            'check_in'   => ['required', 'date'],
-            'check_out'  => ['required', 'date', 'after:check_in'],
+            'check_in'   => ['required', 'date', 'after_or_equal:' . $windowStart->toDateTimeString(), 'before_or_equal:now'],
+            'check_out'  => ['required', 'date', 'after:check_in', 'before_or_equal:now'],
             'is_holiday' => ['nullable', 'boolean'],
         ], [
-            'check_in.required'  => 'La fecha y hora de entrada es obligatoria.',
-            'check_in.date'      => 'La fecha de entrada no es válida.',
-            'check_out.required' => 'La fecha y hora de salida es obligatoria.',
-            'check_out.date'     => 'La fecha de salida no es válida.',
-            'check_out.after'    => 'La hora de salida debe ser posterior a la de entrada.',
+            'check_in.required'         => 'La fecha y hora de entrada es obligatoria.',
+            'check_in.date'             => 'La fecha de entrada no es válida.',
+            'check_in.after_or_equal'   => 'Solo puedes registrar jornadas de los últimos ' . UserAttendance::EDIT_WINDOW_DAYS . ' días.',
+            'check_in.before_or_equal'  => 'La entrada no puede estar en el futuro.',
+            'check_out.required'        => 'La fecha y hora de salida es obligatoria.',
+            'check_out.date'            => 'La fecha de salida no es válida.',
+            'check_out.after'           => 'La hora de salida debe ser posterior a la de entrada.',
+            'check_out.before_or_equal' => 'La salida no puede estar en el futuro.',
         ]);
+
+        $validator->after(fn ($v) => $this->validateMaxShiftLength($v, $request));
 
         if ($validator->fails()) {
             return redirect()
@@ -505,6 +513,8 @@ final class AttendanceController extends Controller
             'check_out.before_or_equal'=> 'La salida no puede estar en el futuro.',
         ]);
 
+        $validator->after(fn ($v) => $this->validateMaxShiftLength($v, $request));
+
         if ($validator->fails()) {
             return redirect()
                 ->back()
@@ -572,23 +582,34 @@ final class AttendanceController extends Controller
     {
         $userId = (int) Auth::id();
 
-        if ($this->getActiveAttendance($userId)) {
+        // Transacción + bloqueo del usuario: un doble toque no crea dos jornadas.
+        $created = \Illuminate\Support\Facades\DB::transaction(function () use ($userId, $request) {
+            User::whereKey($userId)->lockForUpdate()->first();
+
+            if ($this->getActiveAttendance($userId)) {
+                return false;
+            }
+
+            UserAttendance::create([
+                'user_id'    => $userId,
+                'check_in'   => now(),
+                'is_holiday' => $request->has('is_holiday'),
+                'status'     => 'active',
+            ]);
+
+            return true;
+        });
+
+        if (!$created) {
             return redirect()->back()->with('error', 'Ya tienes una jornada activa.');
         }
-
-        UserAttendance::create([
-            'user_id'    => $userId,
-            'check_in'   => now(),
-            'is_holiday' => $request->has('is_holiday'),
-            'status'     => 'active',
-        ]);
 
         OvertimeCalculatorService::clearCacheForUser($userId);
 
         return redirect()->back()->with('success', 'Jornada iniciada.');
     }
 
-    public function checkOut(): RedirectResponse
+    public function checkOut(Request $request): RedirectResponse
     {
         $userId = (int) Auth::id();
         $attendance = $this->getActiveAttendance($userId);
@@ -606,6 +627,40 @@ final class AttendanceController extends Controller
                 'error',
                 "⛔ ALERTA: No puedes cerrar jornada. Tienes el viaje #{$tripId} en curso. Finalízalo primero."
             );
+        }
+
+        // Jornada olvidada abierta: cerrar "ahora" inflaría las horas extra
+        // (p. ej. viernes → lunes = 72 h). Se pide la hora real de salida.
+        $checkIn = Carbon::parse($attendance->check_in);
+        $maxHours = UserAttendance::MAX_SHIFT_HOURS;
+
+        if ($checkIn->diffInMinutes(now()) / 60 > $maxHours) {
+            $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+                'check_out_at' => [
+                    'required', 'date',
+                    'after:' . $checkIn->toDateTimeString(),
+                    'before_or_equal:' . $checkIn->copy()->addHours($maxHours)->toDateTimeString(),
+                ],
+            ], [
+                'check_out_at.required'        => "Tu jornada lleva más de {$maxHours} h abierta. Indica a qué hora saliste realmente.",
+                'check_out_at.date'            => 'La hora de salida no es válida.',
+                'check_out_at.after'           => 'La salida debe ser posterior a la entrada.',
+                'check_out_at.before_or_equal' => "La jornada no puede durar más de {$maxHours} h. Revisa la fecha y hora de salida.",
+            ]);
+
+            if ($validator->fails()) {
+                return redirect()->route('dashboard')->withInput()->with('error', $validator->errors()->first());
+            }
+
+            $attendance->update([
+                'check_out' => Carbon::parse($request->input('check_out_at')),
+                'status'    => 'completed',
+                'edited_at' => now(), // el admin la verá como "Editada": la hora la puso el conductor
+            ]);
+
+            OvertimeCalculatorService::clearCacheForUser($userId);
+
+            return redirect()->route('dashboard')->with('success', 'Jornada cerrada con la hora de salida que indicaste.');
         }
 
         $attendance->update([
@@ -644,6 +699,25 @@ final class AttendanceController extends Controller
         }
 
         return $query;
+    }
+
+    /**
+     * Rechaza jornadas más largas que UserAttendance::MAX_SHIFT_HOURS.
+     */
+    private function validateMaxShiftLength(\Illuminate\Validation\Validator $validator, Request $request): void
+    {
+        if ($validator->errors()->isNotEmpty()) {
+            return;
+        }
+
+        $hours = Carbon::parse($request->input('check_in'))->diffInMinutes(Carbon::parse($request->input('check_out'))) / 60;
+
+        if ($hours > UserAttendance::MAX_SHIFT_HOURS) {
+            $validator->errors()->add(
+                'check_out',
+                'Una jornada no puede durar más de ' . UserAttendance::MAX_SHIFT_HOURS . ' horas. Revisa la fecha y hora de salida.'
+            );
+        }
     }
 
     /**

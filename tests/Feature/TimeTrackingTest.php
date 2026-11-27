@@ -271,4 +271,35 @@ class TimeTrackingTest extends TestCase
             ->assertSee('Editar Viaje')
             ->assertSee('openEditTripModal', false);
     }
+
+    // ------------------------------------------------------------------
+    // Fase 1: doble toque y fechas
+    // ------------------------------------------------------------------
+
+    public function test_second_start_does_not_create_a_second_active_trip(): void
+    {
+        $this->createActiveAttendance();
+        $payload = ['vehicle_plate' => 'ABC123', 'origin' => 'Oficina Reversso', 'start_odometer' => 1000];
+
+        $this->actingAs($this->conductor)->post(route('logistics.start'), $payload)->assertSessionHas('success');
+        $this->actingAs($this->conductor)->post(route('logistics.start'), $payload)
+            ->assertSessionHasErrors('start', null, 'startTrip');
+
+        $this->assertSame(1, TimeTracking::where('user_id', $this->conductor->id)->whereNull('end_time')->count());
+    }
+
+    public function test_manual_trip_cannot_be_in_the_future(): void
+    {
+        $this->actingAs($this->conductor)->post(route('logistics.manual-trip'), [
+            'vehicle_plate'  => 'ABC123',
+            'origin'         => 'A',
+            'destination'    => 'B',
+            'start_time'     => now()->addDay()->setTime(8, 0)->format('Y-m-d H:i'),
+            'end_time'       => now()->addDay()->setTime(9, 0)->format('Y-m-d H:i'),
+            'start_odometer' => 10,
+            'end_odometer'   => 20,
+        ])->assertSessionHasErrors('start_time', null, 'manualTrip');
+
+        $this->assertSame(0, TimeTracking::count());
+    }
 }

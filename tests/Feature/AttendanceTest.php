@@ -275,4 +275,125 @@ class AttendanceTest extends TestCase
 
         $this->assertNotSoftDeleted('user_attendance', ['id' => $record->id]);
     }
+
+    // ------------------------------------------------------------------
+    // Fase 1: doble toque, límites del registro manual
+    // ------------------------------------------------------------------
+
+    public function test_double_check_in_creates_only_one_active_shift(): void
+    {
+        $this->actingAs($this->conductor)->post(route('attendance.checkin'))->assertSessionHas('success');
+        $this->actingAs($this->conductor)->post(route('attendance.checkin'))->assertSessionHas('error');
+
+        $this->assertSame(1, UserAttendance::where('user_id', $this->conductor->id)->whereNull('check_out')->count());
+    }
+
+    public function test_manual_attendance_rejects_future_dates(): void
+    {
+        $this->actingAs($this->conductor)->post(route('attendance.manual'), [
+            'check_in'  => now()->addDay()->setTime(7, 0)->format('Y-m-d H:i'),
+            'check_out' => now()->addDay()->setTime(17, 0)->format('Y-m-d H:i'),
+        ])->assertSessionHasErrors('check_in', null, 'manualAttendance');
+
+        $this->assertSame(0, UserAttendance::count());
+    }
+
+    public function test_manual_attendance_rejects_dates_outside_window(): void
+    {
+        $old = now()->subDays(UserAttendance::EDIT_WINDOW_DAYS + 3);
+
+        $this->actingAs($this->conductor)->post(route('attendance.manual'), [
+            'check_in'  => $old->copy()->setTime(7, 0)->format('Y-m-d H:i'),
+            'check_out' => $old->copy()->setTime(17, 0)->format('Y-m-d H:i'),
+        ])->assertSessionHasErrors('check_in', null, 'manualAttendance');
+    }
+
+    public function test_manual_attendance_rejects_shifts_longer_than_max(): void
+    {
+        $this->actingAs($this->conductor)->post(route('attendance.manual'), [
+            'check_in'  => now()->subDays(3)->setTime(4, 0)->format('Y-m-d H:i'),
+            'check_out' => now()->subDays(3)->setTime(23, 30)->format('Y-m-d H:i'),
+        ])->assertSessionHasErrors('check_out', null, 'manualAttendance');
+
+        $this->assertSame(0, UserAttendance::count());
+    }
+
+    public function test_edit_rejects_shifts_longer_than_max(): void
+    {
+        $record = $this->closedAttendance(2);
+
+        $this->actingAs($this->conductor)->put(route('attendance.update', $record->id), [
+            'check_in'  => now()->subDays(2)->setTime(4, 0)->format('Y-m-d H:i'),
+            'check_out' => now()->subDays(2)->setTime(23, 30)->format('Y-m-d H:i'),
+        ])->assertSessionHasErrors('check_out', null, 'editAttendance');
+
+        $this->assertNull($record->fresh()->edited_at);
+    }
+
+    public function test_long_but_real_shift_under_max_is_allowed(): void
+    {
+        // Caso real de producción: 06:25 a 23:10 (16 h 45 min)
+        $record = $this->closedAttendance(2);
+
+        $this->actingAs($this->conductor)->put(route('attendance.update', $record->id), [
+            'check_in'  => now()->subDays(2)->setTime(6, 25)->format('Y-m-d H:i'),
+            'check_out' => now()->subDays(2)->setTime(23, 10)->format('Y-m-d H:i'),
+        ])->assertSessionHas('success');
+    }
+
+    // ------------------------------------------------------------------
+    // Fase 2: jornada olvidada abierta
+    // ------------------------------------------------------------------
+
+    private function openShiftSince(\Illuminate\Support\Carbon $checkIn): UserAttendance
+    {
+        return UserAttendance::create([
+            'user_id'  => $this->conductor->id,
+            'check_in' => $checkIn,
+            'status'   => 'active',
+        ]);
+    }
+
+    public function test_stale_open_shift_requires_real_check_out_time(): void
+    {
+        $record = $this->openShiftSince(now()->subDays(3)->setTime(7, 0));
+
+        // Sin hora: no la cierra "ahora" (serían ~3 días de horas extra)
+        $this->actingAs($this->conductor)->post(route('attendance.checkout'))
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHas('error');
+        $this->assertNull($record->fresh()->check_out);
+
+        // Con una hora real dentro del máximo: la cierra y queda marcada como editada
+        $out = now()->subDays(3)->setTime(17, 30);
+        $this->actingAs($this->conductor)->post(route('attendance.checkout'), [
+            'check_out_at' => $out->format('Y-m-d H:i'),
+        ])->assertSessionHas('success');
+
+        $record->refresh();
+        $this->assertSame($out->format('Y-m-d H:i'), $record->check_out->format('Y-m-d H:i'));
+        $this->assertSame('completed', $record->status);
+        $this->assertNotNull($record->edited_at);
+    }
+
+    public function test_stale_open_shift_rejects_check_out_beyond_max_length(): void
+    {
+        $record = $this->openShiftSince(now()->subDays(3)->setTime(7, 0));
+
+        $this->actingAs($this->conductor)->post(route('attendance.checkout'), [
+            'check_out_at' => now()->subDays(2)->setTime(7, 0)->format('Y-m-d H:i'), // 24 h
+        ])->assertSessionHas('error');
+
+        $this->assertNull($record->fresh()->check_out);
+    }
+
+    public function test_dashboard_shows_forgotten_shift_form(): void
+    {
+        $this->openShiftSince(now()->subDays(2)->setTime(7, 0));
+
+        $this->actingAs($this->conductor)->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('¿Olvidaste marcar salida?')
+            ->assertSee('name="check_out_at"', false);
+    }
 }

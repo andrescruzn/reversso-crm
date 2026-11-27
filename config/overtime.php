@@ -6,12 +6,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Jornada laboral máxima semanal (Ley 2101)
+    | Jornada laboral máxima semanal (Ley 2101 de 2021, reducción gradual)
     |--------------------------------------------------------------------------
-    | 44 horas: hasta 2026-07-14
-    | 42 horas: desde 2026-07-15
+    | 48 h antes del 2023-07-15 · 47 h · 46 h · 44 h · 42 h desde 2026-07-15.
+    | Se aplica según la FECHA trabajada (semana ISO lunes-domingo).
+    | Regla de la empresa: es hora extra lo que pase de 'shift_limit_hours'
+    | en el turno o de este límite en la semana, lo que ocurra primero.
     */
+    'shift_limit_hours' => 8,
+
     'weekly_limits' => [
+        [
+            'from' => '2023-07-15',
+            'to'   => '2024-07-14',
+            'hours' => 47,
+        ],
+        [
+            'from' => '2024-07-15',
+            'to'   => '2025-07-14',
+            'hours' => 46,
+        ],
         [
             'from' => '2025-07-15',
             'to'   => '2026-07-14',

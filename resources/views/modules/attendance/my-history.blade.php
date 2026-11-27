@@ -80,6 +80,7 @@
     <div class="text-xs text-gray-700 leading-relaxed">
         <p class="font-black uppercase text-[10px] tracking-widest text-reversso mb-1">¿Te equivocaste en una jornada?</p>
         <p>Usa <strong>Editar</strong> (ícono de lápiz) para corregir la entrada, la salida o si fue festivo. Puedes editar jornadas de los <strong>últimos {{ \App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance::EDIT_WINDOW_DAYS }} días</strong>.</p>
+        <p class="mt-1">Al registrar o editar a mano: solo fechas de esos {{ \App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance::EDIT_WINDOW_DAYS }} días, nada en el futuro y máximo <strong>{{ \App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance::MAX_SHIFT_HOURS }} horas</strong> por jornada.</p>
         <p class="mt-1">Solo puedes <strong>eliminar</strong> jornadas que registraste con "Registrar jornada pasada" (por ejemplo, si quedó duplicada). Para algo más antiguo, habla con el administrador.</p>
         <p class="mt-1 text-gray-500">Las jornadas que edites le aparecen al administrador marcadas como <strong>"Editada"</strong>.</p>
     </div>
