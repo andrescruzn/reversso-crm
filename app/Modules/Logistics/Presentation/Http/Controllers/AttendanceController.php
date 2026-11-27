@@ -373,6 +373,7 @@ final class AttendanceController extends Controller
      */
     public function refreshCache(Request $request, int $userId): RedirectResponse
     {
+        // Botón "Refrescar Cálculo": para cambios hechos directo en la base de datos
         OvertimeCalculatorService::clearCacheForUser($userId);
 
         return redirect()->back()->with('success', 'Caché de horas actualizado. Los valores se recalcularán ahora.');
@@ -382,8 +383,8 @@ final class AttendanceController extends Controller
     {
         $userId = (int) Auth::id();
 
-        $from = $request->get('from') ?? now()->startOfMonth()->toDateString();
-        $to   = $request->get('to')   ?? now()->toDateString();
+        $from = \App\Common\Support\DateInput::date($request->get('from'), now()->startOfMonth()->toDateString());
+        $to   = \App\Common\Support\DateInput::date($request->get('to'), now()->toDateString());
 
         $records = UserAttendance::where('user_id', $userId)
             ->whereNotNull('check_out')
@@ -395,15 +396,20 @@ final class AttendanceController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        // Totales del rango completo (sin paginar)
-        $totals = UserAttendance::where('user_id', $userId)
+        // Totales del rango completo (sin paginar). Se suma en PHP para no
+        // depender de TIMESTAMPDIFF (solo MySQL) y poder probarlo en tests.
+        $rangeShifts = UserAttendance::where('user_id', $userId)
             ->whereNotNull('check_out')
             ->whereBetween('check_in', [
                 Carbon::parse($from)->startOfDay(),
                 Carbon::parse($to)->endOfDay(),
             ])
-            ->selectRaw('COUNT(*) as days, SUM(TIMESTAMPDIFF(MINUTE, check_in, check_out)) as total_minutes')
-            ->first();
+            ->get(['check_in', 'check_out']);
+
+        $totals = (object) [
+            'days'          => $rangeShifts->count(),
+            'total_minutes' => (int) $rangeShifts->sum(fn ($r) => (int) floor($r->check_in->diffInMinutes($r->check_out))),
+        ];
 
         return view('modules.attendance.my-history', [
             'records' => $records,
@@ -471,7 +477,6 @@ final class AttendanceController extends Controller
 
         Audit::record($created, 'created', null, Audit::snapshot($created));
 
-        OvertimeCalculatorService::clearCacheForUser($userId);
 
         return redirect()->back()->with('success', 'Asistencia registrada correctamente.');
     }
@@ -553,8 +558,6 @@ final class AttendanceController extends Controller
 
         Audit::record($record, 'updated', $before, Audit::snapshot($record->fresh()));
 
-        // ⚠️ CRÍTICO: invalidar caché SIEMPRE que se toque user_attendance
-        OvertimeCalculatorService::clearCacheForUser($userId);
 
         return redirect()->back()->with('success', 'Jornada actualizada. El administrador la verá marcada como "Editada".');
     }
@@ -581,8 +584,6 @@ final class AttendanceController extends Controller
         Audit::record($record, 'deleted', Audit::snapshot($record));
         $record->delete();
 
-        // ⚠️ CRÍTICO: invalidar caché SIEMPRE que se toque user_attendance
-        OvertimeCalculatorService::clearCacheForUser($userId);
 
         return redirect()->back()->with('success', 'Registro de asistencia eliminado. Las horas extra se recalcularán.');
     }
@@ -613,7 +614,6 @@ final class AttendanceController extends Controller
             return redirect()->back()->with('error', 'Ya tienes una jornada activa.');
         }
 
-        OvertimeCalculatorService::clearCacheForUser($userId);
 
         return redirect()->back()->with('success', 'Jornada iniciada.');
     }
@@ -670,7 +670,6 @@ final class AttendanceController extends Controller
             Audit::record($attendance, 'late_checkout', null, Audit::snapshot($attendance->fresh()),
                 'Jornada abierta más de ' . $maxHours . ' h: el conductor indicó la hora real de salida.');
 
-            OvertimeCalculatorService::clearCacheForUser($userId);
 
             return redirect()->route('dashboard')->with('success', 'Jornada cerrada con la hora de salida que indicaste.');
         }
@@ -680,7 +679,6 @@ final class AttendanceController extends Controller
             'status'    => 'completed',
         ]);
 
-        OvertimeCalculatorService::clearCacheForUser($userId);
 
         return redirect()->route('dashboard')->with('success', 'Jornada finalizada correctamente.');
     }
@@ -749,9 +747,9 @@ final class AttendanceController extends Controller
     private function parseFilters(Request $request): array
     {
         return [
-            'user_id' => $request->get('user_id'),
-            'from'    => $request->get('from') ?? now()->startOfMonth()->toDateString(),
-            'to'      => $request->get('to') ?? now()->toDateString(),
+            'user_id' => ctype_digit((string) $request->get('user_id')) ? (int) $request->get('user_id') : null,
+            'from'    => \App\Common\Support\DateInput::date($request->get('from'), now()->startOfMonth()->toDateString()),
+            'to'      => \App\Common\Support\DateInput::date($request->get('to'), now()->toDateString()),
         ];
     }
 }

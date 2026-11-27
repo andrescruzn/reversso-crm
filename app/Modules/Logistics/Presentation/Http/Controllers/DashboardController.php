@@ -50,13 +50,8 @@ class DashboardController extends Controller
         // ✅ Seguridad: logística operativa es SOLO Conductor
         abort_unless($user->hasRole('Conductor'), 403);
 
-        $from = $request->get('from')
-            ? Carbon::parse((string) $request->get('from'))->startOfDay()
-            : Carbon::now()->startOfMonth();
-
-        $to = $request->get('to')
-            ? Carbon::parse((string) $request->get('to'))->endOfDay()
-            : Carbon::now()->endOfDay();
+        $from = \App\Common\Support\DateInput::startOfDay($request->get('from'), Carbon::now()->startOfMonth());
+        $to = \App\Common\Support\DateInput::endOfDay($request->get('to'), Carbon::now());
 
         // ✅ Query base: SOLO registros del usuario
         $baseQuery = TimeTracking::query()
@@ -108,6 +103,7 @@ class DashboardController extends Controller
         return DB::table('user_attendance')
             ->where('user_id', Auth::id())
             ->whereNull('check_out')
+            ->whereNull('deleted_at')
             ->first();
     }
 

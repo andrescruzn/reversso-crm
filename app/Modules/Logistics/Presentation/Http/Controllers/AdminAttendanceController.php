@@ -7,7 +7,6 @@ namespace App\Modules\Logistics\Presentation\Http\Controllers;
 use App\Common\Audit\Audit;
 use App\Http\Controllers\Controller;
 use App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance;
-use App\Modules\Logistics\Overtime\Application\Services\OvertimeCalculatorService;
 use App\Modules\Logistics\TimeTracking\Infrastructure\Models\TimeTracking;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -91,7 +90,6 @@ final class AdminAttendanceController extends Controller
             trim((string) $request->input('reason'))
         );
 
-        OvertimeCalculatorService::clearCacheForUser((int) $attendance->user_id);
 
         return redirect()
             ->route('attendance.admin.edit', $attendance->id)
@@ -116,7 +114,6 @@ final class AdminAttendanceController extends Controller
         Audit::record($attendance, 'admin_deleted', Audit::snapshot($attendance), null, trim((string) $request->input('reason')));
         $attendance->delete(); // soft delete: se puede recuperar desde la base de datos
 
-        OvertimeCalculatorService::clearCacheForUser((int) $attendance->user_id);
 
         return redirect()
             ->route('attendance.report', ['user_id' => $attendance->user_id])

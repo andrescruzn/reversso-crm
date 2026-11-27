@@ -46,6 +46,7 @@ class TimeTrackingController extends Controller
             ->where('user_id', Auth::id())
             ->where('status', 'active')
             ->whereNull('check_out')
+            ->whereNull('deleted_at')
             ->exists();
 
         if (!$activeAttendance) {
