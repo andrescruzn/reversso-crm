@@ -6,7 +6,8 @@ use App\Modules\Users\Presentation\Http\Controllers\{AuthController, UserControl
 use App\Modules\Logistics\Presentation\Http\Controllers\{
     DashboardController,
     TimeTrackingController,
-    AttendanceController,
+    AttendanceReportController,
+    DriverAttendanceController,
     AdminAttendanceController,
     LogisticsAdminController
 };
@@ -67,19 +68,19 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         // ✅ Solo Conductor marca asistencia
         Route::middleware(['role:Conductor'])->group(function () {
-            Route::post('/check-in', [AttendanceController::class, 'checkIn'])->name('checkin');
-            Route::post('/check-out', [AttendanceController::class, 'checkOut'])->name('checkout');
-            Route::post('/manual', [AttendanceController::class, 'manualAttendance'])->name('manual');
-            Route::delete('/manual/{id}', [AttendanceController::class, 'deleteManual'])->name('manual.delete');
-            Route::put('/{id}', [AttendanceController::class, 'update'])->whereNumber('id')->name('update');
-            Route::get('/my-history', [AttendanceController::class, 'myHistory'])->name('my-history');
+            Route::post('/check-in', [DriverAttendanceController::class, 'checkIn'])->name('checkin');
+            Route::post('/check-out', [DriverAttendanceController::class, 'checkOut'])->name('checkout');
+            Route::post('/manual', [DriverAttendanceController::class, 'manualAttendance'])->name('manual');
+            Route::delete('/manual/{id}', [DriverAttendanceController::class, 'deleteManual'])->name('manual.delete');
+            Route::put('/{id}', [DriverAttendanceController::class, 'update'])->whereNumber('id')->name('update');
+            Route::get('/my-history', [DriverAttendanceController::class, 'myHistory'])->name('my-history');
         });
 
         // Reportes solo para Administrador
         Route::middleware(['role:Administrador'])->group(function () {
-            Route::get('/report', [AttendanceController::class, 'index'])->name('report');
-            Route::get('/export', [AttendanceController::class, 'export'])->name('export');
-            Route::get('/refresh-cache/{userId}', [AttendanceController::class, 'refreshCache'])->name('refresh-cache');
+            Route::get('/report', [AttendanceReportController::class, 'index'])->name('report');
+            Route::get('/export', [AttendanceReportController::class, 'export'])->name('export');
+            Route::get('/refresh-cache/{userId}', [AttendanceReportController::class, 'refreshCache'])->name('refresh-cache');
 
             // Corrección de jornadas por el admin (con motivo + historial)
             Route::get('/admin/{id}/edit', [AdminAttendanceController::class, 'edit'])->whereNumber('id')->name('admin.edit');

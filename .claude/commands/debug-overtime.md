@@ -37,5 +37,6 @@ Argumento esperado: `$ARGUMENTS` = user_id o nombre del usuario
 
 ## Archivos clave para inspeccionar
 - `app/Modules/Logistics/Overtime/Application/Services/OvertimeCalculatorService.php`
-- `app/Modules/Logistics/Presentation/Http/Controllers/AttendanceController.php`
+- `app/Modules/Logistics/Attendance/Application/Services/AttendanceReportService.php` (datos del reporte y CSV)
+- `app/Modules/Logistics/Presentation/Http/Controllers/AttendanceReportController.php` (pantalla y CSV del admin)
 - `config/overtime.php`
