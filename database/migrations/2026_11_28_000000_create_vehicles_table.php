@@ -30,7 +30,11 @@ return new class extends Migration
         DB::table('vehicles')->insert([
             'plate'            => 'NOL000',
             'description'      => 'Carro de la empresa',
-            'initial_odometer' => (int) DB::table('time_tracking')->where('vehicle_plate', 'NOL000')->max('end_odometer'),
+            // Sin viajes borrados: uno eliminado tenía 43.192 y no es real
+            'initial_odometer' => (int) DB::table('time_tracking')
+                ->whereNull('deleted_at')
+                ->where('vehicle_plate', 'NOL000')
+                ->max('end_odometer'),
             'is_active'        => true,
             'created_at'       => now(),
             'updated_at'       => now(),
