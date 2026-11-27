@@ -10,13 +10,13 @@ use App\Modules\Logistics\TimeTracking\Application\Actions\StartTrackingAction;
 use App\Modules\Logistics\TimeTracking\Application\Actions\EndTrackingAction;
 use App\Modules\Logistics\TimeTracking\Infrastructure\Models\TimeTracking;
 use App\Modules\Logistics\Fleet\Application\Services\VehicleOdometerService;
+use App\Modules\Logistics\Attendance\Infrastructure\Models\UserAttendance;
 use App\Modules\Logistics\Fleet\Infrastructure\Models\Vehicle;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator as ValidatorInstance;
@@ -46,12 +46,7 @@ class TimeTrackingController extends Controller
         // ================================================================
         // 1) REGLA: Debe existir jornada activa
         // ================================================================
-        $activeAttendance = DB::table('user_attendance')
-            ->where('user_id', Auth::id())
-            ->where('status', 'active')
-            ->whereNull('check_out')
-            ->whereNull('deleted_at')
-            ->exists();
+        $activeAttendance = UserAttendance::activeFor((int) Auth::id()) !== null;
 
         if (!$activeAttendance) {
             // ✅ Error dentro del modal START
@@ -175,38 +170,7 @@ class TimeTrackingController extends Controller
      */
     public function manualTrip(Request $request): RedirectResponse
     {
-        $this->normalizePlateInput($request);
-
-        $validator = Validator::make($request->all(), [
-            'vehicle_plate'  => $this->plateRules(),
-            'origin'         => ['required', 'string', 'max:255'],
-            'destination'    => ['required', 'string', 'max:255'],
-            'start_time'     => ['required', 'date', 'before_or_equal:now'],
-            'end_time'       => ['required', 'date', 'after:start_time', 'before_or_equal:now'],
-            'start_odometer' => ['required', 'numeric', 'min:0'],
-            'end_odometer'   => ['required', 'numeric', 'gte:start_odometer'],
-            'is_holiday'     => ['nullable', 'boolean'],
-            'observations'   => ['nullable', 'string', 'max:1000'],
-        ], [
-            'vehicle_plate.required'  => 'Elige el vehículo.',
-            'vehicle_plate.in'        => self::PLATE_NOT_IN_CATALOG,
-            'origin.required'         => 'El punto de origen es obligatorio.',
-            'destination.required'    => 'El destino es obligatorio.',
-            'start_time.required'     => 'La fecha/hora de inicio es obligatoria.',
-            'start_time.date'         => 'La fecha de inicio no es válida.',
-            'end_time.required'       => 'La fecha/hora de fin es obligatoria.',
-            'end_time.date'           => 'La fecha de fin no es válida.',
-            'end_time.after'          => 'La hora de fin debe ser posterior a la de inicio.',
-            'start_time.before_or_equal' => 'El inicio no puede estar en el futuro.',
-            'end_time.before_or_equal'   => 'El fin no puede estar en el futuro.',
-            'start_odometer.required' => 'El odómetro inicial es obligatorio.',
-            'start_odometer.numeric'  => 'El odómetro inicial debe ser un número.',
-            'end_odometer.required'   => 'El odómetro final es obligatorio.',
-            'end_odometer.numeric'    => 'El odómetro final debe ser un número.',
-            'end_odometer.gte'        => 'El odómetro final debe ser mayor o igual al inicial.',
-        ]);
-
-        $this->checkOdometerJump($validator, $request, $this->parseOrNow($request->input('start_time')));
+        $validator = $this->tripValidator($request);
 
         if ($validator->fails()) {
             return redirect()
@@ -216,21 +180,10 @@ class TimeTrackingController extends Controller
                 ->withErrors($validator->errors(), 'manualTrip');
         }
 
-        $data = $validator->validated();
-
-        $created = TimeTracking::create([
-            'user_id'        => (int) Auth::id(),
-            'vehicle_plate'  => (string) $data['vehicle_plate'],
-            'origin'         => trim((string) $data['origin']),
-            'destination'    => trim((string) $data['destination']),
-            'start_time'     => Carbon::parse($data['start_time']),
-            'end_time'       => Carbon::parse($data['end_time']),
-            'start_odometer' => (int) $data['start_odometer'],
-            'end_odometer'   => (int) $data['end_odometer'],
-            'is_holiday'     => $request->boolean('is_holiday'),
-            'observations'   => $data['observations'] ?? null,
-            'approved_by'    => null,
-            'approved_at'    => null,
+        $created = TimeTracking::create($this->tripAttributes($validator->validated(), $request) + [
+            'user_id'     => (int) Auth::id(),
+            'approved_by' => null,
+            'approved_at' => null,
         ]);
 
         Audit::record($created, 'created', null, Audit::snapshot($created));
@@ -260,38 +213,7 @@ class TimeTrackingController extends Controller
             return redirect()->back()->with('error', 'Este viaje ya fue aprobado y no se puede editar. Pídele al administrador que lo desapruebe para corregirlo.');
         }
 
-        $this->normalizePlateInput($request);
-
-        $validator = Validator::make($request->all(), [
-            'vehicle_plate'  => $this->plateRules($trip->vehicle_plate),
-            'origin'         => ['required', 'string', 'max:255'],
-            'destination'    => ['required', 'string', 'max:255'],
-            'start_time'     => ['required', 'date', 'before_or_equal:now'],
-            'end_time'       => ['required', 'date', 'after:start_time', 'before_or_equal:now'],
-            'start_odometer' => ['required', 'numeric', 'min:0'],
-            'end_odometer'   => ['required', 'numeric', 'gte:start_odometer'],
-            'is_holiday'     => ['nullable', 'boolean'],
-            'observations'   => ['nullable', 'string', 'max:1000'],
-        ], [
-            'vehicle_plate.required'   => 'Elige el vehículo.',
-            'vehicle_plate.in'         => self::PLATE_NOT_IN_CATALOG,
-            'origin.required'          => 'El punto de origen es obligatorio.',
-            'destination.required'     => 'El destino es obligatorio.',
-            'start_time.required'      => 'La fecha/hora de inicio es obligatoria.',
-            'start_time.date'          => 'La fecha de inicio no es válida.',
-            'start_time.before_or_equal' => 'El inicio no puede estar en el futuro.',
-            'end_time.required'        => 'La fecha/hora de fin es obligatoria.',
-            'end_time.date'            => 'La fecha de fin no es válida.',
-            'end_time.after'           => 'La hora de fin debe ser posterior a la de inicio.',
-            'end_time.before_or_equal' => 'El fin no puede estar en el futuro.',
-            'start_odometer.required'  => 'El odómetro inicial es obligatorio.',
-            'start_odometer.numeric'   => 'El odómetro inicial debe ser un número.',
-            'end_odometer.required'    => 'El odómetro final es obligatorio.',
-            'end_odometer.numeric'     => 'El odómetro final debe ser un número.',
-            'end_odometer.gte'         => 'El odómetro final debe ser mayor o igual al inicial.',
-        ]);
-
-        $this->checkOdometerJump($validator, $request, $this->parseOrNow($request->input('start_time')), $trip->id);
+        $validator = $this->tripValidator($request, $trip);
 
         if ($validator->fails()) {
             return redirect()
@@ -305,20 +227,11 @@ class TimeTrackingController extends Controller
 
         $before = Audit::snapshot($trip);
 
-        $trip->update([
-            'vehicle_plate'  => (string) $data['vehicle_plate'],
-            'origin'         => trim((string) $data['origin']),
-            'destination'    => trim((string) $data['destination']),
-            'start_time'     => Carbon::parse($data['start_time']),
-            'end_time'       => Carbon::parse($data['end_time']),
-            'start_odometer' => (int) $data['start_odometer'],
-            'end_odometer'   => (int) $data['end_odometer'],
-            'is_holiday'     => $request->boolean('is_holiday'),
-            'observations'   => $data['observations'] ?? null,
+        $trip->update($this->tripAttributes($data, $request) + [
             // Vuelve a revisión del admin
-            'approved_by'    => null,
-            'approved_at'    => null,
-            'edited_at'      => now(),
+            'approved_by' => null,
+            'approved_at' => null,
+            'edited_at'   => now(),
         ]);
 
         Audit::record($trip, 'updated', $before, Audit::snapshot($trip->fresh()));
@@ -361,6 +274,64 @@ class TimeTrackingController extends Controller
     // ======================================================================
 
     private const PLATE_NOT_IN_CATALOG = 'Elige un vehículo de la lista. Si falta, pídele al administrador que lo agregue en "Vehículos".';
+
+    /**
+     * Reglas de un viaje completo (registro manual o corrección del conductor).
+     * Al editar ($trip) se acepta su placa actual y se excluye del chequeo de km.
+     */
+    private function tripValidator(Request $request, ?TimeTracking $trip = null): ValidatorInstance
+    {
+        $this->normalizePlateInput($request);
+
+        $validator = Validator::make($request->all(), [
+            'vehicle_plate'  => $this->plateRules($trip?->vehicle_plate),
+            'origin'         => ['required', 'string', 'max:255'],
+            'destination'    => ['required', 'string', 'max:255'],
+            'start_time'     => ['required', 'date', 'before_or_equal:now'],
+            'end_time'       => ['required', 'date', 'after:start_time', 'before_or_equal:now'],
+            'start_odometer' => ['required', 'numeric', 'min:0'],
+            'end_odometer'   => ['required', 'numeric', 'gte:start_odometer'],
+            'is_holiday'     => ['nullable', 'boolean'],
+            'observations'   => ['nullable', 'string', 'max:1000'],
+        ], [
+            'vehicle_plate.required'     => 'Elige el vehículo.',
+            'vehicle_plate.in'           => self::PLATE_NOT_IN_CATALOG,
+            'origin.required'            => 'El punto de origen es obligatorio.',
+            'destination.required'       => 'El destino es obligatorio.',
+            'start_time.required'        => 'La fecha/hora de inicio es obligatoria.',
+            'start_time.date'            => 'La fecha de inicio no es válida.',
+            'start_time.before_or_equal' => 'El inicio no puede estar en el futuro.',
+            'end_time.required'          => 'La fecha/hora de fin es obligatoria.',
+            'end_time.date'              => 'La fecha de fin no es válida.',
+            'end_time.after'             => 'La hora de fin debe ser posterior a la de inicio.',
+            'end_time.before_or_equal'   => 'El fin no puede estar en el futuro.',
+            'start_odometer.required'    => 'El odómetro inicial es obligatorio.',
+            'start_odometer.numeric'     => 'El odómetro inicial debe ser un número.',
+            'end_odometer.required'      => 'El odómetro final es obligatorio.',
+            'end_odometer.numeric'       => 'El odómetro final debe ser un número.',
+            'end_odometer.gte'           => 'El odómetro final debe ser mayor o igual al inicial.',
+        ]);
+
+        $this->checkOdometerJump($validator, $request, $this->parseOrNow($request->input('start_time')), $trip?->id);
+
+        return $validator;
+    }
+
+    /** Campos del viaje a guardar, ya validados y normalizados. */
+    private function tripAttributes(array $data, Request $request): array
+    {
+        return [
+            'vehicle_plate'  => (string) $data['vehicle_plate'],
+            'origin'         => trim((string) $data['origin']),
+            'destination'    => trim((string) $data['destination']),
+            'start_time'     => Carbon::parse($data['start_time']),
+            'end_time'       => Carbon::parse($data['end_time']),
+            'start_odometer' => (int) $data['start_odometer'],
+            'end_odometer'   => (int) $data['end_odometer'],
+            'is_holiday'     => $request->boolean('is_holiday'),
+            'observations'   => $data['observations'] ?? null,
+        ];
+    }
 
     /** La placa llega como la escribió el navegador; se compara normalizada. */
     private function normalizePlateInput(Request $request): void

@@ -200,7 +200,7 @@ final class DriverAttendanceController extends Controller
         $created = DB::transaction(function () use ($userId, $request) {
             User::whereKey($userId)->lockForUpdate()->first();
 
-            if ($this->activeShift($userId)) {
+            if (UserAttendance::activeFor($userId)) {
                 return false;
             }
 
@@ -222,7 +222,7 @@ final class DriverAttendanceController extends Controller
     public function checkOut(Request $request): RedirectResponse
     {
         $userId = (int) Auth::id();
-        $attendance = $this->activeShift($userId);
+        $attendance = UserAttendance::activeFor($userId);
 
         if (!$attendance) {
             return redirect()->back()->with('error', 'No hay jornada activa para cerrar.');
@@ -283,11 +283,6 @@ final class DriverAttendanceController extends Controller
     // ======================================================================
     // Helpers
     // ======================================================================
-
-    private function activeShift(int $userId): ?UserAttendance
-    {
-        return UserAttendance::where('user_id', $userId)->whereNull('check_out')->first();
-    }
 
     /**
      * Reglas comunes al registrar o corregir una jornada: dentro de la ventana
