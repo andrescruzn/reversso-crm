@@ -19,11 +19,13 @@ class UserAttendance extends Model
         'check_out',
         'is_holiday',
         'status',
+        'is_manual',
     ];
 
     protected $casts = [
         'check_in' => 'datetime',
         'check_out' => 'datetime',
         'is_holiday' => 'boolean',
+        'is_manual' => 'boolean',
     ];
 }

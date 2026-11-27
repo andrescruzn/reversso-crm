@@ -190,6 +190,7 @@
 
                         {{-- Acciones --}}
                         <td class="px-6 py-5 text-right">
+                            @if($rec->is_manual)
                             <form action="{{ route('attendance.manual.delete', $rec->id) }}" method="POST"
                                   data-confirm="¿Eliminar esta jornada? Las horas extra se recalcularán.">
                                 @csrf
@@ -203,6 +204,7 @@
                                     </svg>
                                 </button>
                             </form>
+                            @endif
                         </td>
                     </tr>
                 @empty
@@ -238,6 +240,7 @@
                         @if($rec->is_holiday)
                             <span class="px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-orange-50 text-reversso border border-orange-100">Festivo</span>
                         @endif
+                        @if($rec->is_manual)
                         <form action="{{ route('attendance.manual.delete', $rec->id) }}" method="POST"
                               data-confirm="¿Eliminar esta jornada? Las horas extra se recalcularán.">
                             @csrf
@@ -250,6 +253,7 @@
                                 </svg>
                             </button>
                         </form>
+                        @endif
                     </div>
                 </div>
 

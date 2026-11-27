@@ -465,6 +465,7 @@ final class AttendanceController extends Controller
             'check_out'  => $checkOut,
             'is_holiday' => $request->boolean('is_holiday'),
             'status'     => 'completed',
+            'is_manual'  => true,
         ]);
 
         OvertimeCalculatorService::clearCacheForUser($userId);
@@ -479,11 +480,12 @@ final class AttendanceController extends Controller
         $record = UserAttendance::where('id', $id)
             ->where('user_id', $userId)
             ->where('status', 'completed')
+            ->where('is_manual', true) // solo jornadas registradas manualmente
             ->whereNotNull('check_out')
             ->first();
 
         if (!$record) {
-            return redirect()->back()->with('error', 'Registro no encontrado o no tienes permiso para eliminarlo.');
+            return redirect()->back()->with('error', 'Solo puedes eliminar jornadas que registraste manualmente.');
         }
 
         $record->delete();

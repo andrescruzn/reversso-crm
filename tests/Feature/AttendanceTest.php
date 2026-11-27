@@ -93,4 +93,76 @@ class AttendanceTest extends TestCase
         $attendance = UserAttendance::where('user_id', $this->conductor->id)->first();
         $this->assertTrue((bool) $attendance->is_holiday);
     }
+
+    public function test_manual_attendance_is_flagged_as_manual(): void
+    {
+        $this->actingAs($this->conductor)->post(route('attendance.manual'), [
+            'check_in'  => now()->subDays(2)->setTime(7, 0)->format('Y-m-d H:i'),
+            'check_out' => now()->subDays(2)->setTime(17, 0)->format('Y-m-d H:i'),
+        ])->assertSessionHas('success');
+
+        $this->assertDatabaseHas('user_attendance', [
+            'user_id'   => $this->conductor->id,
+            'is_manual' => true,
+        ]);
+    }
+
+    public function test_conductor_can_delete_manual_attendance(): void
+    {
+        $record = UserAttendance::create([
+            'user_id'   => $this->conductor->id,
+            'check_in'  => now()->subDays(2)->setTime(7, 0),
+            'check_out' => now()->subDays(2)->setTime(17, 0),
+            'status'    => 'completed',
+            'is_manual' => true,
+        ]);
+
+        $this->actingAs($this->conductor)
+            ->delete(route('attendance.manual.delete', $record->id))
+            ->assertSessionHas('success');
+
+        $this->assertSoftDeleted('user_attendance', ['id' => $record->id]);
+    }
+
+    public function test_conductor_cannot_delete_regular_attendance(): void
+    {
+        $record = UserAttendance::create([
+            'user_id'   => $this->conductor->id,
+            'check_in'  => now()->subDays(2)->setTime(7, 0),
+            'check_out' => now()->subDays(2)->setTime(17, 0),
+            'status'    => 'completed',
+            'is_manual' => false,
+        ]);
+
+        $this->actingAs($this->conductor)
+            ->delete(route('attendance.manual.delete', $record->id))
+            ->assertSessionHas('error');
+
+        $this->assertNotSoftDeleted('user_attendance', ['id' => $record->id]);
+    }
+
+    public function test_conductor_cannot_delete_another_users_manual_attendance(): void
+    {
+        $other = User::create([
+            'name'      => 'Otro Conductor',
+            'email'     => 'otro@reversso.com',
+            'password'  => 'password123',
+            'is_active' => true,
+        ]);
+        $other->assignRole(Role::where('name', 'conductor')->first());
+
+        $record = UserAttendance::create([
+            'user_id'   => $other->id,
+            'check_in'  => now()->subDays(2)->setTime(7, 0),
+            'check_out' => now()->subDays(2)->setTime(17, 0),
+            'status'    => 'completed',
+            'is_manual' => true,
+        ]);
+
+        $this->actingAs($this->conductor)
+            ->delete(route('attendance.manual.delete', $record->id))
+            ->assertSessionHas('error');
+
+        $this->assertNotSoftDeleted('user_attendance', ['id' => $record->id]);
+    }
 }
