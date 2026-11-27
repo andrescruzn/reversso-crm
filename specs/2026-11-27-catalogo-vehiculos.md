@@ -72,6 +72,15 @@ Estas decisiones **reemplazan** las reglas 1, 2 y 7 de arriba:
    - total de viajes
    - quién lo agregó
 
+## Ampliación: tipo carro / moto (2026-11-27)
+
+- **Tipo de vehículo:** cada uno es *Carro* o *Moto*. Se elige con dos botones grandes al agregarlo, tanto el conductor como el admin, y el admin puede corregirlo después.
+- **Dónde se ve:**
+  - en la lista del viaje: "NOL000 · Carro · Carro de la empresa" o "XYZ12D · Moto"
+  - en la pantalla de vehículos, junto a la placa
+- **Los existentes quedan como Carro.**
+- **Por ahora es solo informativo:** reportes, CSV y horas extra no cambian.
+
 ## Cierre
 
 - **Archivos:**

@@ -61,7 +61,45 @@ class VehicleTest extends TestCase
 
     public function test_el_catalogo_arranca_con_el_carro_de_la_empresa(): void
     {
-        $this->assertDatabaseHas('vehicles', ['plate' => 'NOL000', 'is_active' => true]);
+        $this->assertDatabaseHas('vehicles', ['plate' => 'NOL000', 'type' => 'carro', 'is_active' => true]);
+    }
+
+    // ------------------------------------------------------------------
+    // Tipo carro / moto
+    // ------------------------------------------------------------------
+
+    public function test_se_agrega_una_moto_y_se_ve_su_tipo_en_la_lista(): void
+    {
+        $this->actingAs($this->conductor)->post(route('vehicles.store'), [
+            'plate' => 'xyz12d', 'type' => 'moto', 'initial_odometer' => 8000,
+        ])->assertSessionHas('success');
+
+        $this->assertDatabaseHas('vehicles', ['plate' => 'XYZ12D', 'type' => 'moto']);
+
+        $this->actingAs($this->conductor)->get(route('logistics.index'))
+            ->assertSee('XYZ12D · Moto')
+            ->assertSee('NOL000 · Carro · Carro de la empresa');
+    }
+
+    public function test_el_tipo_es_obligatorio_y_solo_carro_o_moto(): void
+    {
+        $this->actingAs($this->conductor)->post(route('vehicles.store'), ['plate' => 'ABC123', 'initial_odometer' => 1])
+            ->assertSessionHasErrors('type', null, 'addVehicle');
+        $this->actingAs($this->conductor)->post(route('vehicles.store'), ['plate' => 'ABC123', 'type' => 'bus', 'initial_odometer' => 1])
+            ->assertSessionHasErrors('type', null, 'addVehicle');
+
+        $this->assertDatabaseMissing('vehicles', ['plate' => 'ABC123']);
+    }
+
+    public function test_el_admin_corrige_el_tipo(): void
+    {
+        $vehicle = Vehicle::create(['plate' => 'XYZ12D', 'initial_odometer' => 0]);
+
+        $this->actingAs($this->admin)->put(route('vehicles.update', $vehicle->id), ['type' => 'moto'])
+            ->assertSessionHas('success');
+
+        $this->assertSame('moto', $vehicle->fresh()->type);
+        $this->actingAs($this->admin)->get(route('vehicles.index'))->assertSee('Moto');
     }
 
     public function test_el_conductor_ve_solo_vehiculos_activos_con_su_ultimo_km(): void
@@ -195,6 +233,7 @@ class VehicleTest extends TestCase
             ->from(route('logistics.index'))
             ->post(route('vehicles.store'), [
                 'plate'            => 'abc-123',
+                'type'             => 'carro',
                 'initial_odometer' => 12345,
                 'return_modal'     => 'modal-start-trip',
             ])
@@ -213,10 +252,10 @@ class VehicleTest extends TestCase
 
     public function test_no_se_duplica_una_placa_ni_se_acepta_una_invalida(): void
     {
-        $this->actingAs($this->conductor)->post(route('vehicles.store'), ['plate' => 'nol000', 'initial_odometer' => 1])
+        $this->actingAs($this->conductor)->post(route('vehicles.store'), ['plate' => 'nol000', 'type' => 'carro', 'initial_odometer' => 1])
             ->assertSessionHasErrors('plate', null, 'addVehicle');
 
-        $this->actingAs($this->conductor)->post(route('vehicles.store'), ['plate' => 'AB', 'initial_odometer' => 1])
+        $this->actingAs($this->conductor)->post(route('vehicles.store'), ['plate' => 'AB', 'type' => 'carro', 'initial_odometer' => 1])
             ->assertSessionHasErrors('plate', null, 'addVehicle');
 
         $this->assertDatabaseCount('vehicles', 1);
@@ -242,7 +281,7 @@ class VehicleTest extends TestCase
     {
         $vehicle = Vehicle::where('plate', 'NOL000')->first();
 
-        $this->actingAs($this->admin)->put(route('vehicles.update', $vehicle->id), ['description' => 'Duster blanca'])
+        $this->actingAs($this->admin)->put(route('vehicles.update', $vehicle->id), ['type' => 'carro', 'description' => 'Duster blanca'])
             ->assertSessionHas('success');
         $this->actingAs($this->admin)->post(route('vehicles.toggle-active', $vehicle->id))
             ->assertSessionHas('success');

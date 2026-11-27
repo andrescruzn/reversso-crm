@@ -26,6 +26,9 @@
                     @foreach($errors->addVehicle->all() as $error)<p>{{ $error }}</p>@endforeach
                 </div>
             @endif
+            <div class="mb-4 md:max-w-sm">
+                @include('modules.logistics.vehicles._type-picker', ['prefix' => 'new_'])
+            </div>
             <div class="grid grid-cols-1 md:grid-cols-4 gap-3 md:gap-4">
                 <div>
                     <label for="plate" class="block text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1 ml-2">Placa</label>
@@ -65,7 +68,8 @@
                         <div class="inline-block bg-yellow-300 text-gray-900 font-black text-xl tracking-widest px-4 py-1.5 rounded-lg border-2 border-gray-900">
                             {{ $v->plate }}
                         </div>
-                        <p class="mt-2 text-xs font-bold text-gray-500">{{ $v->description ?: 'Sin descripción' }}</p>
+                        <p class="mt-2 text-xs font-black uppercase tracking-wider text-gray-900">{{ $v->typeLabel() }}</p>
+                        <p class="text-xs font-bold text-gray-500">{{ $v->description ?: 'Sin descripción' }}</p>
                         @unless($v->is_active)
                             <span class="inline-block mt-1 text-[10px] font-black uppercase tracking-wider text-red-600">Desactivado</span>
                         @endunless
@@ -101,6 +105,13 @@
                     <form method="POST" action="{{ route('vehicles.update', $v->id) }}" class="flex gap-2 flex-1">
                         @csrf
                         @method('PUT')
+                        <label for="type-{{ $v->id }}" class="sr-only">Tipo de {{ $v->plate }}</label>
+                        <select id="type-{{ $v->id }}" name="type"
+                                class="bg-gray-50 border-none rounded-xl px-3 py-2.5 text-sm font-bold focus:ring-2 focus:ring-reversso">
+                            @foreach(\App\Modules\Logistics\Fleet\Infrastructure\Models\Vehicle::TYPES as $value => $text)
+                                <option value="{{ $value }}" @selected($v->type === $value)>{{ $text }}</option>
+                            @endforeach
+                        </select>
                         <label for="desc-{{ $v->id }}" class="sr-only">Descripción de {{ $v->plate }}</label>
                         <input type="text" id="desc-{{ $v->id }}" name="description" value="{{ $v->description }}" maxlength="100" placeholder="Descripción"
                                class="flex-1 min-w-0 bg-gray-50 border-none rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-2 focus:ring-reversso">

@@ -51,13 +51,16 @@ final class VehicleController extends Controller
 
         $validator = Validator::make($request->all(), [
             'plate'            => ['required', 'regex:' . Vehicle::PLATE_PATTERN, Rule::unique('vehicles', 'plate')],
+            'type'             => ['required', Rule::in(array_keys(Vehicle::TYPES))],
             'initial_odometer' => ['required', 'integer', 'min:0', 'max:9999999'],
             'description'      => ['nullable', 'string', 'max:100'],
         ], [
             'plate.required'            => 'Escribe la placa.',
             'plate.regex'               => 'La placa debe tener entre 5 y 7 letras o números (ej. ABC123).',
             'plate.unique'              => 'Ese vehículo ya está registrado. Búscalo en la lista (si no aparece, está desactivado: avisa al administrador).',
-            'initial_odometer.required' => 'Escribe el kilometraje actual del carro.',
+            'type.required'             => 'Elige si es carro o moto.',
+            'type.in'                   => 'Elige si es carro o moto.',
+            'initial_odometer.required' => 'Escribe el kilometraje actual del vehículo.',
             'initial_odometer.integer'  => 'El kilometraje debe ser un número entero.',
             'initial_odometer.min'      => 'El kilometraje no puede ser negativo.',
             'initial_odometer.max'      => 'Revisa el kilometraje: es demasiado alto.',
@@ -74,6 +77,7 @@ final class VehicleController extends Controller
 
         $vehicle = Vehicle::create([
             'plate'            => $data['plate'],
+            'type'             => $data['type'],
             'description'      => $data['description'] ?? null,
             'initial_odometer' => (int) $data['initial_odometer'],
             'is_active'        => true,
@@ -93,16 +97,17 @@ final class VehicleController extends Controller
         return redirect()->back()->with('success', $message);
     }
 
-    /** Admin: cambiar la descripción. */
+    /** Admin: cambiar el tipo y la descripción. */
     public function update(Request $request, int $id): RedirectResponse
     {
         $vehicle = Vehicle::findOrFail($id);
 
         $data = $request->validate([
+            'type'        => ['required', Rule::in(array_keys(Vehicle::TYPES))],
             'description' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $vehicle->update(['description' => $data['description'] ?? null]);
+        $vehicle->update(['type' => $data['type'], 'description' => $data['description'] ?? null]);
 
         return redirect()->route('vehicles.index')->with('success', "Vehículo {$vehicle->plate} actualizado.");
     }
