@@ -43,7 +43,7 @@ app/Modules/
 - Middleware verifica AMBOS `name` y `display_name` case-insensitively
 
 ### UI / Tailwind
-- Color marca: `#E8960C` (amber/gold) → clases `.bg-reversso` / `.text-reversso`
+- Color marca: `#E8960C` → color de Tailwind `reversso` en `tailwind.config.cjs` (sirven `bg-`, `text-`, `border-`, `focus:ring-`, `peer-checked:`… `-reversso`). Antes solo existían 4 clases a mano y las variantes no funcionaban
 - Palette `orange` está override completo en `tailwind.config.cjs` (aplica a layout y login)
 - **Después de agregar clases nuevas en vistas: `npm run build:css` y commitear `public/css/crm.css`** (el servidor no compila)
 - Sidebar: `bg-gray-950`, links activos con `bg-reversso`
@@ -70,7 +70,7 @@ app/Modules/
 - `roles` — admin/conductor
 - `time_tracking` — viajes (origin, destination, vehicle_plate, odometers, approval)
 - `user_attendance` — check-in/check-out, índice compuesto `(user_id, check_in, check_out)`
-- `vehicles` — catálogo de placas. El viaje guarda la placa como texto, y debe estar activa en el catálogo para iniciar o registrar un viaje (al editar se acepta la placa que ya tenía)
+- `vehicles` — catálogo de placas (`type` carro/moto, `ownership` empresa/particular). El viaje guarda la placa como texto, y debe estar activa en el catálogo para iniciar o registrar un viaje (al editar se acepta la placa que ya tenía)
 
 ### Sistema de Aprobación (time_tracking)
 | Estado | `approved_by` | `approved_at` |

@@ -26,8 +26,9 @@
                     @foreach($errors->addVehicle->all() as $error)<p>{{ $error }}</p>@endforeach
                 </div>
             @endif
-            <div class="mb-4 md:max-w-sm">
-                @include('modules.logistics.vehicles._type-picker', ['prefix' => 'new_'])
+            <div class="mb-4 grid grid-cols-1 md:grid-cols-2 gap-4 md:max-w-2xl">
+                @include('modules.logistics.vehicles._segmented-picker', ['name' => 'type', 'legend' => 'Tipo', 'options' => \App\Modules\Logistics\Fleet\Infrastructure\Models\Vehicle::TYPES, 'prefix' => 'new_', 'selected' => 'carro', 'icons' => true])
+                @include('modules.logistics.vehicles._segmented-picker', ['name' => 'ownership', 'legend' => 'De quién es', 'options' => \App\Modules\Logistics\Fleet\Infrastructure\Models\Vehicle::OWNERSHIPS, 'prefix' => 'new_', 'selected' => 'empresa'])
             </div>
             <div class="grid grid-cols-1 md:grid-cols-4 gap-3 md:gap-4">
                 <div>
@@ -68,7 +69,7 @@
                         <div class="inline-block bg-yellow-300 text-gray-900 font-black text-xl tracking-widest px-4 py-1.5 rounded-lg border-2 border-gray-900">
                             {{ $v->plate }}
                         </div>
-                        <p class="mt-2 text-xs font-black uppercase tracking-wider text-gray-900">{{ $v->typeLabel() }}</p>
+                        <p class="mt-2 text-xs font-black uppercase tracking-wider text-gray-900">{{ $v->typeLabel() }} · {{ $v->ownershipLabel() }}</p>
                         <p class="text-xs font-bold text-gray-500">{{ $v->description ?: 'Sin descripción' }}</p>
                         @unless($v->is_active)
                             <span class="inline-block mt-1 text-[10px] font-black uppercase tracking-wider text-red-600">Desactivado</span>
@@ -110,6 +111,13 @@
                                 class="bg-gray-50 border-none rounded-xl px-3 py-2.5 text-sm font-bold focus:ring-2 focus:ring-reversso">
                             @foreach(\App\Modules\Logistics\Fleet\Infrastructure\Models\Vehicle::TYPES as $value => $text)
                                 <option value="{{ $value }}" @selected($v->type === $value)>{{ $text }}</option>
+                            @endforeach
+                        </select>
+                        <label for="owner-{{ $v->id }}" class="sr-only">De quién es {{ $v->plate }}</label>
+                        <select id="owner-{{ $v->id }}" name="ownership"
+                                class="bg-gray-50 border-none rounded-xl px-3 py-2.5 text-sm font-bold focus:ring-2 focus:ring-reversso">
+                            @foreach(\App\Modules\Logistics\Fleet\Infrastructure\Models\Vehicle::OWNERSHIPS as $value => $text)
+                                <option value="{{ $value }}" @selected($v->ownership === $value)>{{ $text }}</option>
                             @endforeach
                         </select>
                         <label for="desc-{{ $v->id }}" class="sr-only">Descripción de {{ $v->plate }}</label>
