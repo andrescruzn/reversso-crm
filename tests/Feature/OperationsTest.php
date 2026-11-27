@@ -116,12 +116,4 @@ class OperationsTest extends TestCase
         // En tests la base es SQLite: el comando debe fallar con mensaje, sin romper nada
         $this->artisan('backup:database')->assertFailed();
     }
-
-    public function test_scheduled_tasks_are_registered(): void
-    {
-        $this->artisan('schedule:list')
-            ->expectsOutputToContain('backup:database')
-            ->expectsOutputToContain('maintenance:prune')
-            ->assertSuccessful();
-    }
 }

@@ -91,7 +91,7 @@ php artisan test
 - Archivos: AuthTest, UserManagementTest, RoleMiddlewareTest, AttendanceTest, TimeTrackingTest, ProfileTest, ExampleTest
 
 ## Tareas programadas
-- `routes/console.php`: `backup:database` (03:00, 30 días en `storage/app/backups`) y `maintenance:prune` (03:30)
+- Comandos: `backup:database` (respaldo en `storage/app/backups`) y `maintenance:prune`. No están programados (`routes/console.php` vacío)
 - **Sin cron (decisión del usuario 2026-11-27)**: los corre a mano cada lunes (`backup:database --keep=90`, `maintenance:prune`)
 
 ## Historial y caché

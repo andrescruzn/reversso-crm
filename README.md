@@ -73,9 +73,7 @@ php artisan backup:database --keep=90   # respaldo en storage/app/backups, conse
 php artisan maintenance:prune           # borra caché vencido y sesiones viejas
 ```
 
-Si en el futuro se quiere automatizar, `routes/console.php` ya tiene los horarios. Basta con **un** cron en hPanel (Avanzado → Cron Jobs) con `* * * * *`:
-`/usr/bin/php /home/u503639398/domains/reversso.com.co/public_html/reversso-crm/artisan schedule:run`.
-**No** pongas los comandos de respaldo directos con `* * * * *`: correrían cada minuto.
+Si en el futuro se quiere automatizar, agregar los horarios en `routes/console.php` (`Schedule::command(...)->dailyAt(...)`) y **un** cron en hPanel con `* * * * *` que corra `php artisan schedule:run`. **No** pongas los comandos de respaldo directos con `* * * * *`: correrían cada minuto.
 
 **Restaurar un respaldo:**
 
